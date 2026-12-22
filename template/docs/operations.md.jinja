@@ -115,11 +115,11 @@ records every request. No API key is needed.
 
 ```bash
 task {{ container }}:up              # the fake intake, the collector, then the API
-task observability:check    # are traces{{ ', metrics and logs' if observability == 'complete' else ' and metrics' }} arriving?
+task observability:check    # sends a request round-trip: do traces{{ ', metrics and logs' if observability == 'complete' else ' and metrics' }} arrive?
 ```
 
-`task observability:check` fails when a signal is missing; metrics take about a minute to
-show up. The recorded requests can be read from
+`task observability:check` creates, reads and deletes a dummy, waits up to 90 seconds and
+fails when a signal is missing. The recorded requests can be read from
 `http://localhost:8090/fakeintake/payloads?endpoint=/api/v2/series` (or `/api/v0.2/traces`{{ ', `/api/v2/logs`' if observability == 'complete' else '' }}).
 This proves the project sends what Datadog expects. It does not show Datadog's screens, and it
 accepts any key, so a wrong key or site only shows up against the real Datadog.

@@ -126,8 +126,8 @@ running locally with a few minutes of traffic.
 
 The dashboards above are from `OBSERVABILITY_ENGINE=grafana`. With the default engine,
 `datadog`, a generated project can be tested with no Datadog account: `DD_SIMULATE=true` in
-`.env` sends everything to a local fake Datadog intake, and `task observability:check` tells
-whether traces, metrics and logs are arriving. It records what Datadog would receive; it has
+`.env` sends everything to a local fake Datadog intake, and `task observability:check` sends a request
+round-trip and tells whether traces, metrics and logs arrive. It records what Datadog would receive; it has
 no Datadog screens.
 
 ![Checking the simulated Datadog](docs/screenshots/datadog-simulate-check.png)

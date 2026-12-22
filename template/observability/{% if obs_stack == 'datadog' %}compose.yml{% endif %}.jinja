@@ -15,6 +15,7 @@ services:
     environment:
       DD_API_KEY: ${DD_API_KEY:?set DD_API_KEY in .env}
       DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_HOSTNAME: ${DD_HOSTNAME:-{{ app_name }}-local} # the host this stack reports as
     volumes:
       - ./otel-collector.yaml:/etc/otel-collector.yaml:ro
     ports:

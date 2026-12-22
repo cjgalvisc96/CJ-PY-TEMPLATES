@@ -275,28 +275,45 @@ tasks:
 {%- if observability_engine == 'datadog' %}
 
   observability:check:
-    desc: Show what the simulated Datadog has received (needs DD_SIMULATE=true)
+    desc: Send a request round-trip and show what the simulated Datadog received (needs DD_SIMULATE=true)
     cmds:
       - |
-        stats=$(curl -fs "http://localhost:${HOST_FAKEINTAKE_PORT:-8090}/fakeintake/routestats") || {
+        intake="http://localhost:${HOST_FAKEINTAKE_PORT:-8090}/fakeintake"
+        curl -fs "$intake/routestats" > /dev/null || {
           echo "The simulated Datadog is not running. In .env keep OBSERVABILITY_ENABLE=true and DD_SIMULATE=true, then run — task {{ container }}:up"
           exit 1
         }
-        missing=0
-        for pair in "Traces:/api/v0.2/traces" "Metrics:/api/v2/series"{{ ' "Logs:/api/v2/logs"' if observability == 'complete' else '' }}; do
-          name=${pair%%:*}; route=${pair#*:}
-          count=$(printf '%s' "$stats" | grep -o "\"$route\":{[^}]*\"count\":[0-9]*" | grep -o '[0-9]*$' || true)
-          if [ -n "$count" ]; then
-            echo "ok       $name: $count payloads on $route"
-          else
-            echo "MISSING  $name: nothing on $route"; missing=1
-          fi
+        # Create, read and delete a dummy: that produces traces, metrics and log lines.
+        base="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}/api/v1/dummies"
+        id=$(curl -fsS -X POST "$base" -H 'content-type: application/json' -d '{"name":"observability-check"}' | grep -o '"id": *"[^"]*"' | cut -d'"' -f4)
+        [ -n "$id" ] || {
+          echo "The API is not answering on $base — task {{ container }}:up"
+          exit 1
+        }
+        curl -fsS -o /dev/null "$base/$id"
+        curl -fsS -o /dev/null -X DELETE "$base/$id"
+        echo "Sent a create / read / delete round-trip; waiting for it to arrive (up to 90 s)…"
+        signals="Traces:/api/v0.2/traces Metrics:/api/v2/series{{ ' Logs:/api/v2/logs' if observability == 'complete' else '' }}"
+        for attempt in $(seq 1 18); do
+          stats=$(curl -fs "$intake/routestats"); report=""; missing=0
+          for pair in $signals; do
+            name=${pair%%:*}; route=${pair#*:}
+            count=$(printf '%s' "$stats" | grep -o "\"$route\":{[^}]*\"count\":[0-9]*" | grep -o '[0-9]*$' || true)
+            if [ -n "$count" ]; then
+              report="$report\nok       $name: $count payloads on $route"
+            else
+              report="$report\nMISSING  $name: nothing on $route"; missing=1
+            fi
+          done
+          [ "$missing" = 0 ] && break
+          sleep 5
         done
+        printf '%b\n' "${report#\\n}"
         if [ "$missing" = 1 ]; then
-          echo "Send a few requests to the API and try again in a minute (metrics are exported every 60 s)."
+          echo "Not everything arrived. Check the collector — {{ container }} logs {{ app_name }}-otel-collector"
           exit 1
         fi
-        echo "Everything Datadog needs is arriving. Payloads — http://localhost:${HOST_FAKEINTAKE_PORT:-8090}/fakeintake/payloads?endpoint=<route>"
+        echo "Everything Datadog needs is arriving. Payloads — $intake/payloads?endpoint=<route>"
 {%- endif %}
 
   # --- Documentation -----------------------------------------------------------

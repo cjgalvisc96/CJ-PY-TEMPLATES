@@ -43,6 +43,9 @@ connectors:
 
 exporters:
   datadog:
+    # A fixed host name: without one the collector probes the cloud providers for 30 s
+    # before it starts listening, and the API's first exports are lost.
+    hostname: ${env:DD_HOSTNAME}
     api:
       key: ${env:DD_API_KEY}
       site: ${env:DD_SITE}
