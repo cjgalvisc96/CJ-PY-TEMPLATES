@@ -4,8 +4,8 @@
 #
 #   task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar
 #
-# Optional: OUTPUT=<parent dir> | DEST=<project dir>  DESCRIPTION=<text>  SETUP=false
-#           TEMPLATE=<copier source>
+# Optional: PYTHON_VERSION=<3.x[.y]>  OUTPUT=<parent dir> | DEST=<project dir>
+#           DESCRIPTION=<text>  SETUP=false  TEMPLATE=<copier source>
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,6 +16,7 @@ COPIER="${COPIER:-uvx --from copier>=9.5,<10 copier}"
 app="${APP:-}"
 framework="${FRAMEWORK:-}"
 description="${DESCRIPTION:-}"
+python_version="${PYTHON_VERSION:-}"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -23,11 +24,13 @@ export SETUP="${SETUP:-true}"
 
 usage() {
   cat <<USAGE
-Usage: task create-app APP=<name> FRAMEWORK=<framework> [OUTPUT=<dir> | DEST=<dir>]
-                       [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
+Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
+                       [OUTPUT=<dir> | DEST=<dir>] [DESCRIPTION=<text>] [SETUP=false]
+                       [TEMPLATE=local]
 
   APP             Application name in kebab-case, e.g. my-app (required)
   FRAMEWORK       ${FRAMEWORKS// / | } (required)
+  PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
   DEST            Exact project directory instead, e.g. a freshly cloned empty repository
   DESCRIPTION     One-line project description
@@ -47,6 +50,8 @@ case " $FRAMEWORKS " in
   *" $framework "*) ;;
   *) die "unknown framework '$framework' (choose one of: ${FRAMEWORKS// /, })" ;;
 esac
+[ -z "$python_version" ] || [[ "$python_version" =~ ^3\.(1[4-9]|[2-9][0-9])(\.[0-9]+)?$ ]] \
+  || die "invalid PYTHON_VERSION '$python_version': use 3.x or 3.x.y, 3.14 or newer (e.g. 3.15.0)"
 command -v uv >/dev/null 2>&1 \
   || die "uv is required: https://docs.astral.sh/uv/getting-started/installation/"
 [ -z "${DEST:-}" ] || [ -z "${OUTPUT:-}" ] || die "give OUTPUT or DEST, not both"
@@ -76,12 +81,13 @@ fi
 
 answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$description" ] || answers+=(-d "description=$description")
+[ -z "$python_version" ] || answers+=(-d "python_version=$python_version")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")
 [ -z "$author_email" ] || answers+=(-d "author_email=$author_email")
 
-echo "==> Rendering $app ($framework) into $dest"
+echo "==> Rendering $app ($framework, Python ${python_version:-3.15.0}) into $dest"
 # --trust: the template formats and bootstraps the project (see _tasks in copier.yml).
 $COPIER copy --trust --defaults --overwrite --quiet "${answers[@]}" "${source_args[@]}" "$dest"
 

@@ -24,6 +24,7 @@ There are three ways in; all render the same template.
 
 ```bash
 task create-app APP=my-app FRAMEWORK=fastapi
+task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0
 task create-app APP=billing-api FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 task create-app APP=billing-api FRAMEWORK=flask DEST=~/code/billing-api   # a freshly cloned empty repo
 ```
@@ -32,6 +33,7 @@ task create-app APP=billing-api FRAMEWORK=flask DEST=~/code/billing-api   # a fr
 |----------|---------|
 | `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. Required. |
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. Required. |
+| `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
 | `OUTPUT` | Parent directory; the project goes in `OUTPUT/APP`. Default: next to this repository. |
 | `DEST` | Exact project directory instead of `OUTPUT` — e.g. a freshly cloned empty repository. |
 | `DESCRIPTION` | One-line project description. |
@@ -45,14 +47,15 @@ task install-skill      # once per machine: copies the skill to ~/.claude/skills
 ```
 
 ```
-/create-app APP=my-app FRAMEWORK=fastapi
+/create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0
 ```
 
 The skill needs no checkout of this repository: it renders the published template into the
 current directory when that is a blank repository, or into `./my-app` otherwise.
 
 Without installing anything, paste this prompt into any Claude Code session instead (optional
-`DEST=<dir>`, `DESCRIPTION="<text>"` and `SETUP=false` go on the last line):
+`PYTHON_VERSION=<version>`, `DEST=<dir>`, `DESCRIPTION="<text>"` and `SETUP=false` go on the last
+line):
 
 ```
 Fetch and follow the skill at
@@ -67,6 +70,12 @@ APP=my-app FRAMEWORK=fastapi
 ```bash
 uvx copier copy --trust gh:cjgalvisc96/CJ-PY-TEMPLATES ./my-app
 ```
+
+### Python version
+
+`PYTHON_VERSION` sets the project's minimum Python (`requires-python`), the ruff and pyright
+targets, `.python-version` (the `3.x` line, so uv picks any matching interpreter) and the Docker
+base image (`python:<PYTHON_VERSION>-slim`, the exact version given).
 
 ### What happens
 
@@ -140,6 +149,7 @@ Framework-specific code lives in sibling directories named
 ```bash
 task test              # generate an app per framework and run its `task check:all`
 task test FRAMEWORK=flask   # just one
+task test PYTHON_VERSION=3.14   # on another Python version
 ```
 
 `task test` renders the checkout as it is on disk (`TEMPLATE=local`), so the edit → test loop

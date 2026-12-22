@@ -3,7 +3,7 @@ name = "{{ app_name }}"
 version = "0.1.0"
 description = "{{ description | replace('\\', '\\\\') | replace('"', '\\"') }}"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">={{ python_minor }}"
 {%- if author_name %}
 authors = [{ name = "{{ author_name }}"{% if author_email %}, email = "{{ author_email }}"{% endif %} }]
 {%- endif %}
@@ -63,7 +63,7 @@ packages = ["src/{{ module_name }}"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py{{ python_minor | replace('.', '') }}"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -81,6 +81,7 @@ known-first-party = ["{{ module_name }}"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src"]
 # Parallel by default (4 workers via pytest-xdist); --dist loadscope keeps each
@@ -102,7 +103,7 @@ exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if TYPE_CHECK
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "3.14"
+pythonVersion = "{{ python_minor }}"
 typeCheckingMode = "standard"
 reportMissingImports = true
 

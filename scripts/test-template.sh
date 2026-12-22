@@ -3,6 +3,7 @@
 #
 #   task test                      every framework
 #   task test FRAMEWORK=flask      just one
+#   task test PYTHON_VERSION=3.14  on another Python version
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
