@@ -15,13 +15,17 @@ concurrency:
 
 jobs:
   born-green:
-    name: Generated ${{ matrix.framework }} app (${{ matrix.observability }} observability) passes its quality gate
+    name: Generated ${{ matrix.framework }} app (${{ matrix.observability }} observability, ${{ matrix.engine }}) passes its quality gate
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         framework: [fastapi, flask, falcon, litestar]
         observability: [simple, complete]
+        engine: [datadog]
+        include:
+          - {framework: fastapi, observability: complete, engine: grafana}
+          - {framework: flask, observability: simple, engine: grafana}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,4 +46,4 @@ jobs:
           git config --global user.email "ci@example.invalid"
 
       - name: Generate and check
-        run: task test FRAMEWORK=${{ matrix.framework }} OBSERVABILITY=${{ matrix.observability }}
+        run: task test FRAMEWORK=${{ matrix.framework }} OBSERVABILITY=${{ matrix.observability }} OBSERVABILITY_ENGINE=${{ matrix.engine }}

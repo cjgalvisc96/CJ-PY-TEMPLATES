@@ -109,7 +109,17 @@ observability:
   choices:
     Simple: simple
     Complete: complete
-  default: simple
+  default: complete
+
+observability_engine:
+  type: str
+  help: >-
+    Where telemetry goes — datadog: the collector forwards to Datadog (needs an API key);
+    grafana: a local Tempo, Prometheus, Loki and Grafana stack
+  choices:
+    Datadog: datadog
+    Grafana: grafana
+  default: datadog
 
 python_version:
   type: str
@@ -126,7 +136,7 @@ git_repo:
   choices:
     GitHub (Actions): github
     GitLab (CI/CD): gitlab
-  default: github
+  default: gitlab
 
 description:
   type: str
@@ -170,6 +180,12 @@ migrations:
   type: str
   when: false
   default: "{{ {'postgres': 'atlas', 'mongo': 'none', 'dynamo': 'init'}[db] }}"
+
+# Which local stack `observability/` holds: datadog, or the simple/complete Grafana one.
+obs_stack:
+  type: str
+  when: false
+  default: "{{ 'datadog' if observability_engine == 'datadog' else observability }}"
 
 compose_file:
   type: str

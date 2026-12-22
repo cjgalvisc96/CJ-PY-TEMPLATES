@@ -70,7 +70,44 @@ Everything is configured through environment variables (`.env` locally — see
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to export them (OTLP/gRPC) |
 
 ## Observability
-{% if observability == 'complete' %}
+{% if observability_engine == 'datadog' %}
+Logs are always structured JSON on stdout. Telemetry is **off by default**; with
+`OBSERVABILITY_ENABLE=true` the API exports it over OTLP (OpenTelemetry) and a collector
+forwards it to **Datadog**:
+
+| Signal | In Datadog |
+|---|---|
+{%- if observability == 'complete' %}
+| Traces | APM: one trace per request, with a span for every database {{ 'statement' if db_family == 'sql' else 'operation' }} |
+| Metrics | Metrics: `http.server.request.duration`, database and runtime metrics; the API's `/metrics` endpoint is scraped too |
+| Logs | Logs: what the app logs at `INFO` and above, linked to its trace |
+{%- else %}
+| Traces | APM: one trace per request |
+| Metrics | Metrics: `http.server.request.duration` and the APM request statistics |
+{%- endif %}
+
+```mermaid
+flowchart LR
+    app -- OTLP --> collector[OpenTelemetry Collector]
+    collector -- HTTPS --> Datadog
+```
+
+```bash
+# in .env: OBSERVABILITY_ENABLE=true, DD_API_KEY=<your key>, DD_SITE=<your site>
+task {{ container }}:up              # the collector, then the API
+```
+
+The service appears in Datadog as `{{ app_name }}`, in the environment named by `OWNER`.
+`task observability:up` starts the collector on its own (for an API running on the host with
+`task run`); without `DD_API_KEY` it refuses to start. `/health` is left out of the traces.
+{%- if observability == 'complete' %}
+The API also serves `GET /metrics` in the Prometheus text format; it is always on.
+{%- endif %}
+
+The application code is not tied to Datadog: it only speaks OTLP. This project was generated
+with `OBSERVABILITY_ENGINE=datadog`; `grafana` generates a local Tempo, Prometheus{{ ', Loki' if observability == 'complete' }}
+and Grafana stack with dashboards instead.
+{% else %}{% if observability == 'complete' %}
 Logs are always structured JSON on stdout. Telemetry is **off by default**; with
 `OBSERVABILITY_ENABLE=true` the API exports all three signals over OTLP:
 
@@ -160,4 +197,5 @@ removes the stack.
 
 This project was generated with `OBSERVABILITY=simple`. `OBSERVABILITY=complete` adds database
 spans, logs in Loki, a `/metrics` endpoint and more dashboards.
+{% endif -%}
 {% endif -%}

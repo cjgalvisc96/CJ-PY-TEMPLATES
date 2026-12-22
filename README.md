@@ -14,12 +14,13 @@ There are two ways to use it: the **skill** (from any machine, no clone needed) 
 | `APP` | Application name in kebab-case, e.g. `my-app` | required |
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar` | `fastapi` |
 | `PYTHON_VERSION` | `3.14` or newer, as `3.x` or `3.x.y` | `3.15.0` |
-| `GIT_REPO` | `github` or `gitlab` — which CI pipeline is generated | `github` |
+| `GIT_REPO` | `github` or `gitlab` — which CI pipeline is generated | `gitlab` |
 | `DB` | `postgres`, `mongo` or `dynamo` | `postgres` |
 | `DB_NAME` | Database name (not used by DynamoDB) | `APP` with underscores |
 | `CONTAINER` | `docker` or `podman` — engine used by the local stack | `docker` |
 | `OWNER` | Environment: `local`, `dev` or `prod` | `local` |
-| `OBSERVABILITY` | `simple`: HTTP traces and metrics with one dashboard. `complete`: adds database spans, logs (Loki), a `/metrics` endpoint and more dashboards | `simple` |
+| `OBSERVABILITY` | `simple`: HTTP traces and metrics with one dashboard. `complete`: adds database spans, logs (Loki), a `/metrics` endpoint and more dashboards | `complete` |
+| `OBSERVABILITY_ENGINE` | Where telemetry goes: `datadog` (an OpenTelemetry Collector forwards to Datadog; needs `DD_API_KEY`) or `grafana` (local Tempo, Prometheus, Loki and Grafana with dashboards) | `datadog` |
 | `DESCRIPTION` | One-line project description | — |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init`, first commit) | — |
 
@@ -34,7 +35,7 @@ Fetch and follow the skill at
 https://raw.githubusercontent.com/cjgalvisc96/CJ-PY-TEMPLATES/main/.claude/skills/create-app/SKILL.md
 to scaffold a new project from scratch, with these arguments:
 
-APP=my-app FRAMEWORK=fastapi DB=postgres CONTAINER=docker OWNER=local OBSERVABILITY=complete
+APP=my-app FRAMEWORK=fastapi DB=postgres CONTAINER=docker OWNER=local OBSERVABILITY=complete OBSERVABILITY_ENGINE=grafana
 ```
 
 The skill also accepts `DEST=<dir>` to name the project directory. Without it, the project goes

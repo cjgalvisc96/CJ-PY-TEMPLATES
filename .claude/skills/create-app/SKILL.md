@@ -5,7 +5,7 @@ description: >-
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
   template, e.g. `/create-app APP=my-app` or `/create-app APP=my-app FRAMEWORK=flask`.
-argument-hint: APP=<name> [FRAMEWORK=fastapi|flask|falcon|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OBSERVABILITY=simple|complete] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> [FRAMEWORK=fastapi|flask|falcon|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -23,12 +23,13 @@ Arguments: `$ARGUMENTS`
 | `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. **Required.** |
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. Default: `fastapi`. |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
-| `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `github`. |
+| `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `gitlab`. |
 | `DB` | `postgres`, `mongo` or `dynamo`. Default: `postgres`. |
 | `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. Not used by DynamoDB. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
 | `OWNER` | Environment: `local`, `dev` or `prod`. Default: `local`. |
-| `OBSERVABILITY` | `simple` (HTTP traces and metrics, one dashboard) or `complete` (adds database spans, logs, a `/metrics` endpoint and more dashboards). Default: `simple`. |
+| `OBSERVABILITY` | `simple` (HTTP traces and metrics, one dashboard) or `complete` (adds database spans, logs, a `/metrics` endpoint and more dashboards). Default: `complete`. |
+| `OBSERVABILITY_ENGINE` | Where telemetry goes: `datadog` (collector forwards to Datadog, needs `DD_API_KEY` in `.env`) or `grafana` (local Tempo, Prometheus, Loki and Grafana). Default: `datadog`. |
 | `DEST` | Project directory. Default: see step 2. |
 | `DESCRIPTION` | One-line project description. |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init` and the first commit). |
@@ -69,11 +70,12 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
 
 - Add `-d python_version=<PYTHON_VERSION>` when one was given (otherwise the template's default,
   3.15.0, applies). Versions below 3.14 are rejected: the code relies on 3.14 annotation semantics.
-- Add `-d git_repo=<GIT_REPO>` when one was given. `github` (the default) generates
-  `.github/workflows/ci.yml`; `gitlab` generates `.gitlab-ci.yml` instead. If the destination is
-  a clone whose `origin` remote is on GitLab and no `GIT_REPO` was given, suggest `gitlab`.
+- Add `-d git_repo=<GIT_REPO>` when one was given. `gitlab` (the default) generates
+  `.gitlab-ci.yml`; `github` generates `.github/workflows/ci.yml` instead. If the destination is
+  a clone whose `origin` remote is on GitHub and no `GIT_REPO` was given, suggest `github`.
 - Add `-d db=<DB>`, `-d db_name=<DB_NAME>`, `-d container=<CONTAINER>`, `-d owner=<OWNER>` and
-  `-d observability=<OBSERVABILITY>` when given (lowercase).
+  `-d observability=<OBSERVABILITY>` when given (lowercase). Likewise
+  `-d observability_engine=<OBSERVABILITY_ENGINE>`.
   Only `postgres`, `mongo` and `dynamo` exist: for any other database, say so and stop.
 - Add `-d description="<DESCRIPTION>"` when one was given.
 - Prefix the command with `SETUP=false ` when the user asked for files only.

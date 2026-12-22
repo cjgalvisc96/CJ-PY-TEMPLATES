@@ -6,6 +6,7 @@
 #
 # Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=<database>
 #           CONTAINER=docker|podman  OWNER=local|dev|prod  OBSERVABILITY=simple|complete
+#           OBSERVABILITY_ENGINE=datadog|grafana
 #           OUTPUT=<parent dir> | DEST=<project dir>
 #           DESCRIPTION=<text>  SETUP=false  TEMPLATE=<copier source>
 set -euo pipefail
@@ -24,6 +25,7 @@ db="$(printf '%s' "${DB:-}" | tr '[:upper:]' '[:lower:]')"
 container="$(printf '%s' "${CONTAINER:-}" | tr '[:upper:]' '[:lower:]')"
 owner="$(printf '%s' "${OWNER:-}" | tr '[:upper:]' '[:lower:]')"
 observability="$(printf '%s' "${OBSERVABILITY:-}" | tr '[:upper:]' '[:lower:]')"
+observability_engine="$(printf '%s' "${OBSERVABILITY_ENGINE:-}" | tr '[:upper:]' '[:lower:]')"
 db_name="${DB_NAME:-}"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
@@ -35,19 +37,21 @@ usage() {
 Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<version>]
                        [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>]
                        [CONTAINER=docker|podman] [OWNER=local|dev|prod]
-                       [OBSERVABILITY=simple|complete] [OUTPUT=<dir> | DEST=<dir>]
+                       [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana]
+                       [OUTPUT=<dir> | DEST=<dir>]
                        [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
   APP             Application name in kebab-case, e.g. my-app (required)
   FRAMEWORK       ${FRAMEWORKS// / | } (default: fastapi)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
-  GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
+  GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
   DB              postgres | mongo | dynamo (default: postgres)
   DB_NAME         Database name (default: APP with underscores; unused by dynamo)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           local | dev | prod: the environment (default: local)
   OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
-                  logs, /metrics and more dashboards (default: simple)
+                  logs, /metrics and more dashboards (default: complete)
+  OBSERVABILITY_ENGINE  datadog | grafana: where telemetry goes (default: datadog)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
   DEST            Exact project directory instead, e.g. a freshly cloned empty repository
   DESCRIPTION     One-line project description
@@ -86,6 +90,10 @@ esac
 case "$observability" in
   ""|simple|complete) ;;
   *) die "unknown OBSERVABILITY '$observability' (choose one of: simple, complete)" ;;
+esac
+case "$observability_engine" in
+  ""|datadog|grafana) ;;
+  *) die "unknown OBSERVABILITY_ENGINE '$observability_engine' (choose one of: datadog, grafana)" ;;
 esac
 case "$container" in
   ""|docker|podman) ;;
@@ -126,6 +134,7 @@ answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$container" ] || answers+=(-d "container=$container")
 [ -z "$owner" ] || answers+=(-d "owner=$owner")
 [ -z "$observability" ] || answers+=(-d "observability=$observability")
+[ -z "$observability_engine" ] || answers+=(-d "observability_engine=$observability_engine")
 [ -z "$db_name" ] || answers+=(-d "db_name=$db_name")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
