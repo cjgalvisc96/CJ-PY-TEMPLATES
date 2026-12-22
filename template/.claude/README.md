@@ -24,7 +24,7 @@ the architecture each session.
 
 ## Relationship to the agent harness
 
-The role-based agent team lives under `.agents/` (Lead, Developer, Architect, Tester, DevOps, SRE).
+The role-based agent team lives under `.harness/` (Lead, Developer, Architect, Tester, DevOps, SRE).
 The `.claude/` rules and skills are the concrete conventions those roles enforce — the Architect
 owns the architecture rules and import-linter contracts, the Developer follows the skills, and the
 Tester owns the testing rule.

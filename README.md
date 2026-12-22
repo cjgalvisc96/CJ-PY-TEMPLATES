@@ -100,7 +100,7 @@ my-app/
 ├── Dockerfile, docker-compose.yml
 ├── Taskfile.yml              # check:*, test:*, docker:*, atlas:*
 ├── .github/workflows/ci.yml  # lint, types, dead code, architecture, tests as separate jobs
-├── .agents/                  # agent harness: role charters (lead, developer, architect, …)
+├── .harness/                 # agent harness: role charters (lead, developer, architect, …)
 └── .claude/                  # architecture/style/testing rules and skills for AI-assisted work
 ```
 
