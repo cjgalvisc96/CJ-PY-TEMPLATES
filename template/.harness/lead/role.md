@@ -20,7 +20,7 @@ a change.
 ## Inputs
 
 - The user request and acceptance criteria.
-- `README.md`, `.claude/rules/` and status reports from the other roles.
+- `README.md`, `.harness/rules/` and status reports from the other roles.
 
 ## Outputs
 

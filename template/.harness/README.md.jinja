@@ -1,5 +1,20 @@
 # Agent Harness
 
+Everything an AI coding agent needs to work on this project lives in this folder, whichever
+model or tool drives it. Nothing here is specific to one vendor:
+
+```
+.harness/
+├── <role>/role.md   # the team: lead, developer, architect, tester, devops, sre
+├── rules/           # always-on constraints: architecture, coding style, testing
+├── skills/          # step-by-step procedures: add a bounded context, add a use case
+└── commands/        # runnable workflows: the quality gate
+```
+
+Tool-specific folders only **link** here. `AGENTS.md` at the project root is the entry point
+most tools read; `CLAUDE.md` and `.claude/{rules,skills,commands}` are symlinks into this
+folder. To support another tool, add a link — do not copy the content.
+
 This project uses a **harness engineering** approach: instead of a single assistant, work is carried
 out by a small team of role-specialized agents, coordinated by a **Lead**. Each role has a charter
 in its `role.md` defining its mission, responsibilities, inputs, outputs, and — importantly — its
@@ -44,5 +59,6 @@ These are the non-negotiables that bind all roles:
   call `application/` use cases; serializers map to/from DTOs, never DB models.
 - **Design discipline**: SOLID, DRY, KISS, YAGNI; overengineering is a defect.
 
-The corresponding Claude Code rules live under `.claude/rules/`, and the step-by-step procedures
-under `.claude/skills/`.
+The rules are spelled out in [`rules/`](rules/), and the step-by-step procedures in
+[`skills/`](skills/). [`commands/quality-gate.md`](commands/quality-gate.md) is the check every
+change must pass.

@@ -83,7 +83,8 @@ transaction). Put a pooling proxy in front of the database if you need pooling u
 
 ## AI-assisted development
 
-- `.harness/` — role charters (Lead, Developer, Architect, Tester, DevOps, SRE). Start at
-  `.harness/README.md`.
-- `.claude/rules/` — the conventions those roles enforce (architecture, coding style, testing).
-- `.claude/skills/` — step-by-step guides for adding a bounded context or a use case.
+- `AGENTS.md` — the entry point AI tools read; it points into `.harness/`.
+- `.harness/` — everything an agent needs, for any model: role charters (start at
+  `.harness/README.md`), `rules/` (architecture, coding style, testing), `skills/` (adding a
+  bounded context or a use case) and `commands/` (the quality gate).
+- `.claude/` and `CLAUDE.md` — only symlinks into `.harness/`, so Claude Code finds the same files.
