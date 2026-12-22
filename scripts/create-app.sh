@@ -4,7 +4,7 @@
 #
 #   task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar
 #
-# Optional: PYTHON_VERSION=<3.x[.y]>  OUTPUT=<parent dir> | DEST=<project dir>
+# Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  OUTPUT=<parent dir> | DEST=<project dir>
 #           DESCRIPTION=<text>  SETUP=false  TEMPLATE=<copier source>
 set -euo pipefail
 
@@ -17,6 +17,7 @@ app="${APP:-}"
 framework="${FRAMEWORK:-}"
 description="${DESCRIPTION:-}"
 python_version="${PYTHON_VERSION:-}"
+git_repo="${GIT_REPO:-}"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -25,12 +26,13 @@ export SETUP="${SETUP:-true}"
 usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
-                       [OUTPUT=<dir> | DEST=<dir>] [DESCRIPTION=<text>] [SETUP=false]
-                       [TEMPLATE=local]
+                       [GIT_REPO=github|gitlab] [OUTPUT=<dir> | DEST=<dir>]
+                       [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
   APP             Application name in kebab-case, e.g. my-app (required)
   FRAMEWORK       ${FRAMEWORKS// / | } (required)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
+  GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
   DEST            Exact project directory instead, e.g. a freshly cloned empty repository
   DESCRIPTION     One-line project description
@@ -52,6 +54,10 @@ case " $FRAMEWORKS " in
 esac
 [ -z "$python_version" ] || [[ "$python_version" =~ ^3\.(1[4-9]|[2-9][0-9])(\.[0-9]+)?$ ]] \
   || die "invalid PYTHON_VERSION '$python_version': use 3.x or 3.x.y, 3.14 or newer (e.g. 3.15.0)"
+case "$git_repo" in
+  ""|github|gitlab) ;;
+  *) die "unknown GIT_REPO '$git_repo' (choose one of: github, gitlab)" ;;
+esac
 command -v uv >/dev/null 2>&1 \
   || die "uv is required: https://docs.astral.sh/uv/getting-started/installation/"
 [ -z "${DEST:-}" ] || [ -z "${OUTPUT:-}" ] || die "give OUTPUT or DEST, not both"
@@ -82,6 +88,7 @@ fi
 answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$description" ] || answers+=(-d "description=$description")
 [ -z "$python_version" ] || answers+=(-d "python_version=$python_version")
+[ -z "$git_repo" ] || answers+=(-d "git_repo=$git_repo")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")

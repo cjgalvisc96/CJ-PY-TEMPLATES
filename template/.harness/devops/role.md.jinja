@@ -12,7 +12,7 @@ Own the delivery path: the container image, the local stack, schema migrations, 
   (`task atlas:new`, `task atlas:hash`, `task atlas:migrate`).
 - Keep DB initialization decoupled from API startup — migrations run as a one-shot container that
   completes before the API starts, never inside the API process.
-- Maintain `.github/workflows/ci.yml`: lint, types, dead code, architecture and tests run as
+- Maintain `{{ ci_file }}`: lint, types, dead code, architecture and tests run as
   independent jobs, each through its Taskfile target.
 - Keep the `Taskfile.yml` targets the single entry point for local and CI commands.
 - Keep secrets out of the repository: `.env` is git-ignored, `.env.example` holds placeholders only.

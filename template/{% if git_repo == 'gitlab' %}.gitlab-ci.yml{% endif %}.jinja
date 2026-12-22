@@ -1,0 +1,62 @@
+# Every gate is its own job: they run in parallel in a single stage and report
+# independently, so one failure never hides another. Each job runs the same
+# Taskfile target you run locally. No PostgreSQL needed: the integration tier
+# runs on SQLite.
+
+stages:
+  - check
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+variables:
+  UV_CACHE_DIR: .uv-cache
+  UV_LINK_MODE: copy
+
+default:
+  image: python:{{ python_version }}-slim
+  interruptible: true
+  cache:
+    key:
+      files:
+        - uv.lock
+    paths:
+      - .uv-cache
+  before_script:
+    - pip install --quiet --root-user-action=ignore uv
+    # Task (https://taskfile.dev) from PyPI, so the jobs need no extra tooling.
+    - uv tool install --quiet go-task-bin
+    - export PATH="$(uv tool dir --bin):$PATH"
+    - uv sync
+
+lint:
+  stage: check
+  script:
+    - task check:linter
+
+types:
+  stage: check
+  before_script:
+    # pyright runs on Node.js, which needs libatomic (absent from the slim image).
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends libatomic1 > /dev/null
+    - !reference [default, before_script]
+  script:
+    - task check:types
+
+deadcode:
+  stage: check
+  script:
+    - task check:deadcode
+
+architecture:
+  stage: check
+  script:
+    - task check:architecture
+
+tests:
+  stage: check
+  script:
+    - task test:coverage
+  coverage: '/Total coverage: (\d+\.\d+)%/'

@@ -24,7 +24,7 @@ There are three ways in; all render the same template.
 
 ```bash
 task create-app APP=my-app FRAMEWORK=fastapi
-task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0
+task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0 GIT_REPO=gitlab
 task create-app APP=billing-api FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 task create-app APP=billing-api FRAMEWORK=flask DEST=~/code/billing-api   # a freshly cloned empty repo
 ```
@@ -34,6 +34,7 @@ task create-app APP=billing-api FRAMEWORK=flask DEST=~/code/billing-api   # a fr
 | `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. Required. |
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. Required. |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
+| `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `github`. |
 | `OUTPUT` | Parent directory; the project goes in `OUTPUT/APP`. Default: next to this repository. |
 | `DEST` | Exact project directory instead of `OUTPUT` — e.g. a freshly cloned empty repository. |
 | `DESCRIPTION` | One-line project description. |
@@ -54,8 +55,8 @@ The skill needs no checkout of this repository: it renders the published templat
 current directory when that is a blank repository, or into `./my-app` otherwise.
 
 Without installing anything, paste this prompt into any Claude Code session instead (optional
-`PYTHON_VERSION=<version>`, `DEST=<dir>`, `DESCRIPTION="<text>"` and `SETUP=false` go on the last
-line):
+`PYTHON_VERSION=<version>`, `GIT_REPO=github|gitlab`, `DEST=<dir>`, `DESCRIPTION="<text>"` and
+`SETUP=false` go on the last line):
 
 ```
 Fetch and follow the skill at
@@ -76,6 +77,13 @@ uvx copier copy --trust gh:cjgalvisc96/CJ-PY-TEMPLATES ./my-app
 `PYTHON_VERSION` sets the project's minimum Python (`requires-python`), the ruff and pyright
 targets, `.python-version` (the `3.x` line, so uv picks any matching interpreter) and the Docker
 base image (`python:<PYTHON_VERSION>-slim`, the exact version given).
+
+### CI pipeline
+
+`GIT_REPO` picks the pipeline that matches where the project will be hosted: `github` generates
+`.github/workflows/ci.yml` (GitHub Actions), `gitlab` generates `.gitlab-ci.yml` (GitLab CI/CD).
+Both run the same five independent jobs — lint, types, dead code, architecture, tests — each
+through its Taskfile target.
 
 ### What happens
 
@@ -108,7 +116,7 @@ my-app/
 ├── migrations/               # Atlas versioned SQL
 ├── Dockerfile, docker-compose.yml
 ├── Taskfile.yml              # check:*, test:*, docker:*, atlas:*
-├── .github/workflows/ci.yml  # lint, types, dead code, architecture, tests as separate jobs
+├── .github/workflows/ci.yml  # or .gitlab-ci.yml: lint, types, dead code, architecture, tests
 ├── .harness/                 # agent harness: role charters (lead, developer, architect, …)
 └── .claude/                  # architecture/style/testing rules and skills for AI-assisted work
 ```

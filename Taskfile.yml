@@ -14,12 +14,13 @@ tasks:
       Scaffold a new modular-monolith application from this template.
 
         task create-app APP=my-app FRAMEWORK=fastapi
-        task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0
+        task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0 GIT_REPO=gitlab
         task create-app APP=my-app FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 
       APP             application name in kebab-case (required)
       FRAMEWORK       fastapi | flask | falcon | litestar (required)
       PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
+      GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
       OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
       DEST            exact project directory instead, e.g. a freshly cloned empty repository
       DESCRIPTION     one-line project description
@@ -30,6 +31,7 @@ tasks:
       APP: "{{.APP}}"
       FRAMEWORK: "{{.FRAMEWORK}}"
       PYTHON_VERSION: "{{.PYTHON_VERSION}}"
+      GIT_REPO: "{{.GIT_REPO}}"
       OUTPUT: "{{.OUTPUT}}"
       DEST: "{{.DEST}}"
       DESCRIPTION: "{{.DESCRIPTION}}"
@@ -43,6 +45,7 @@ tasks:
     env:
       FRAMEWORK: "{{.FRAMEWORK}}"
       PYTHON_VERSION: "{{.PYTHON_VERSION}}"
+      GIT_REPO: "{{.GIT_REPO}}"
     cmds:
       - ./scripts/test-template.sh
 

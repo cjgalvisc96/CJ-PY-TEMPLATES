@@ -75,6 +75,14 @@ python_version:
     Use a 3.x or 3.x.y version, 3.14 or newer (the code relies on 3.14 annotation semantics).
     {% endif %}
 
+git_repo:
+  type: str
+  help: Git hosting platform (decides which CI pipeline is generated)
+  choices:
+    GitHub (Actions): github
+    GitLab (CI/CD): gitlab
+  default: github
+
 description:
   type: str
   help: One-line project description
@@ -95,6 +103,11 @@ python_minor:
   type: str
   when: false
   default: "{{ python_version.split('.')[:2] | join('.') }}"
+
+ci_file:
+  type: str
+  when: false
+  default: "{{ {'github': '.github/workflows/ci.yml', 'gitlab': '.gitlab-ci.yml'}[git_repo] }}"
 
 framework_title:
   type: str

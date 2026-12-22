@@ -5,7 +5,7 @@ description: >-
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
   template, e.g. `/create-app APP=my-app FRAMEWORK=fastapi`.
-argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -23,6 +23,7 @@ Arguments: `$ARGUMENTS`
 | `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. **Required.** |
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. **Required.** |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
+| `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `github`. |
 | `DEST` | Project directory. Default: see step 2. |
 | `DESCRIPTION` | One-line project description. |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init` and the first commit). |
@@ -63,6 +64,9 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
 
 - Add `-d python_version=<PYTHON_VERSION>` when one was given (otherwise the template's default,
   3.15.0, applies). Versions below 3.14 are rejected: the code relies on 3.14 annotation semantics.
+- Add `-d git_repo=<GIT_REPO>` when one was given. `github` (the default) generates
+  `.github/workflows/ci.yml`; `gitlab` generates `.gitlab-ci.yml` instead. If the destination is
+  a clone whose `origin` remote is on GitLab and no `GIT_REPO` was given, suggest `gitlab`.
 - Add `-d description="<DESCRIPTION>"` when one was given.
 - Prefix the command with `SETUP=false ` when the user asked for files only.
 - `--trust` is required: the template's post-render tasks format the code with ruff, run
