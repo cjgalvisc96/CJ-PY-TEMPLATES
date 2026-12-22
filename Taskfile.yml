@@ -9,16 +9,16 @@ tasks:
       - task --list-all
 
   create-app:
-    desc: "Scaffold a new app: task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar"
+    desc: "Scaffold a new app: task create-app APP=my-app [FRAMEWORK=fastapi|flask|falcon|litestar]"
     summary: |
       Scaffold a new modular-monolith application from this template.
 
-        task create-app APP=my-app FRAMEWORK=fastapi
+        task create-app APP=my-app
         task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0 GIT_REPO=gitlab
         task create-app APP=my-app FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 
       APP             application name in kebab-case (required)
-      FRAMEWORK       fastapi | flask | falcon | litestar (required)
+      FRAMEWORK       fastapi | flask | falcon | litestar (default: fastapi)
       PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
       GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
       DB              postgres | mongo | dynamo (default: postgres)

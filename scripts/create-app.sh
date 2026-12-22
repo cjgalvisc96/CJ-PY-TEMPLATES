@@ -2,7 +2,7 @@
 # Scaffold a new application from this template. Driven by environment variables,
 # which `task create-app` fills from its Task variables:
 #
-#   task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar
+#   task create-app APP=my-app [FRAMEWORK=fastapi|flask|falcon|litestar]
 #
 # Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=<database>
 #           CONTAINER=docker|podman  OWNER=local|dev|prod  OUTPUT=<parent dir> | DEST=<project dir>
@@ -15,7 +15,7 @@ FRAMEWORKS="fastapi flask falcon litestar"
 COPIER="${COPIER:-uvx --from copier>=9.5,<10 copier}"
 
 app="${APP:-}"
-framework="${FRAMEWORK:-}"
+framework="${FRAMEWORK:-fastapi}"
 description="${DESCRIPTION:-}"
 python_version="${PYTHON_VERSION:-}"
 git_repo="${GIT_REPO:-}"
@@ -30,13 +30,13 @@ export SETUP="${SETUP:-true}"
 
 usage() {
   cat <<USAGE
-Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
+Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<version>]
                        [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>]
                        [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OUTPUT=<dir> | DEST=<dir>]
                        [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
   APP             Application name in kebab-case, e.g. my-app (required)
-  FRAMEWORK       ${FRAMEWORKS// / | } (required)
+  FRAMEWORK       ${FRAMEWORKS// / | } (default: fastapi)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
   GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
   DB              postgres | mongo | dynamo (default: postgres)
@@ -55,7 +55,6 @@ die() { echo "create-app: $*" >&2; exit 1; }
 
 [ $# -eq 0 ] || { usage >&2; die "arguments are not supported; pass variables, e.g. APP=my-app FRAMEWORK=flask"; }
 [ -n "$app" ] || { usage >&2; die "APP is required"; }
-[ -n "$framework" ] || { usage >&2; die "FRAMEWORK is required"; }
 [[ "$app" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]] \
   || die "invalid app name '$app': use lowercase letters, digits and single dashes (e.g. my-app)"
 case " $FRAMEWORKS " in

@@ -4,8 +4,8 @@ description: >-
   Scaffold a new modular-monolith Python service (FastAPI, Flask, Falcon or Litestar) from the
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
-  template, e.g. `/create-app APP=my-app FRAMEWORK=fastapi`.
-argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+  template, e.g. `/create-app APP=my-app` or `/create-app APP=my-app FRAMEWORK=flask`.
+argument-hint: APP=<name> [FRAMEWORK=fastapi|flask|falcon|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -21,7 +21,7 @@ Arguments: `$ARGUMENTS`
 | Variable | Meaning |
 |----------|---------|
 | `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. **Required.** |
-| `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. **Required.** |
+| `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. Default: `fastapi`. |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
 | `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `github`. |
 | `DB` | `postgres`, `mongo` or `dynamo`. Default: `postgres`. |
@@ -36,7 +36,7 @@ Arguments: `$ARGUMENTS`
 
 ### 1. Resolve the arguments
 
-- If `APP` or `FRAMEWORK` is missing, ask the user for it. Do not guess a framework.
+- If `APP` is missing, ask the user for it. If `FRAMEWORK` is missing, use `fastapi`.
 - If the request was phrased in prose ("create a flask app called billing-api"), translate it
   into the variables above.
 - `APP` must match `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. If the user gave something else

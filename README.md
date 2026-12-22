@@ -12,7 +12,7 @@ There are two ways to use it: the **skill** (from any machine, no clone needed) 
 | Variable | Meaning | Default |
 |----------|---------|---------|
 | `APP` | Application name in kebab-case, e.g. `my-app` | required |
-| `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar` | required |
+| `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar` | `fastapi` |
 | `PYTHON_VERSION` | `3.14` or newer, as `3.x` or `3.x.y` | `3.15.0` |
 | `GIT_REPO` | `github` or `gitlab` — which CI pipeline is generated | `github` |
 | `DB` | `postgres`, `mongo` or `dynamo` | `postgres` |
@@ -43,7 +43,7 @@ To get a `/create-app` command instead of pasting the prompt, clone this reposit
 machine and run `task install-skill`. Then, in any project:
 
 ```
-/create-app APP=my-app FRAMEWORK=fastapi
+/create-app APP=my-app
 ```
 
 ## 2. The task — from a clone of this repository
@@ -51,7 +51,7 @@ machine and run `task install-skill`. Then, in any project:
 Needs [uv](https://docs.astral.sh/uv/), git and [Task](https://taskfile.dev/).
 
 ```bash
-task create-app APP=my-app FRAMEWORK=fastapi
+task create-app APP=my-app                      # FastAPI on PostgreSQL
 task create-app APP=my-app FRAMEWORK=flask PYTHON_VERSION=3.14 GIT_REPO=gitlab
 task create-app APP=my-app FRAMEWORK=falcon DB=mongo CONTAINER=podman OWNER=dev
 task create-app APP=my-app FRAMEWORK=litestar DEST=~/code/my-app
