@@ -1,0 +1,70 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, status
+
+from {{ module_name }}.core.container import ApplicationContainer
+from {{ module_name }}.presentation.api.dependencies import get_container
+from {{ module_name }}.presentation.api.pagination import PageResponse
+from {{ module_name }}.presentation.api.v1.dummy.serializers import (
+    CreateDummyRequest,
+    DummyResponse,
+    UpdateDummyRequest,
+)
+
+router = APIRouter(prefix="/dummies", tags=["dummies"])
+
+
+@router.post("", response_model=DummyResponse, status_code=status.HTTP_201_CREATED)
+async def create_dummy(
+    payload: CreateDummyRequest,
+    container: ApplicationContainer = Depends(get_container),
+) -> DummyResponse:
+    command = container.dummy.create_dummy_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(payload.to_input())
+    return DummyResponse.from_output(result)
+
+
+@router.get("", response_model=PageResponse[DummyResponse])
+async def list_dummies(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    container: ApplicationContainer = Depends(get_container),
+) -> PageResponse[DummyResponse]:
+    query = container.dummy.list_dummies_query()
+    async with container.shared.unit_of_work().begin():
+        page = await query.execute(limit=limit, offset=offset)
+    return PageResponse.from_page(page, DummyResponse.from_output)
+
+
+@router.get("/{dummy_id}", response_model=DummyResponse)
+async def get_dummy(
+    dummy_id: UUID,
+    container: ApplicationContainer = Depends(get_container),
+) -> DummyResponse:
+    query = container.dummy.get_dummy_query()
+    async with container.shared.unit_of_work().begin():
+        result = await query.execute(dummy_id)
+    return DummyResponse.from_output(result)
+
+
+@router.patch("/{dummy_id}", response_model=DummyResponse)
+async def update_dummy(
+    dummy_id: UUID,
+    payload: UpdateDummyRequest,
+    container: ApplicationContainer = Depends(get_container),
+) -> DummyResponse:
+    command = container.dummy.update_dummy_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(dummy_id, payload.to_input())
+    return DummyResponse.from_output(result)
+
+
+@router.delete("/{dummy_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_dummy(
+    dummy_id: UUID,
+    container: ApplicationContainer = Depends(get_container),
+) -> None:
+    command = container.dummy.delete_dummy_command()
+    async with container.shared.unit_of_work().begin():
+        await command.execute(dummy_id)

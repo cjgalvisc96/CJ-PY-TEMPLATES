@@ -1,0 +1,56 @@
+# Development
+
+Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) and
+{{ 'Podman' if container == 'podman' else 'Docker' }}. Run `task` to list every task.
+
+## Everyday tasks
+
+| Task | What it does |
+|------|--------------|
+| `task env:create` | Create the virtualenv, install dependencies, seed `.env` |
+| `task run` | Run the API on the host with hot reload (needs the database up) |
+| `task {{ container }}:up` | Start {{ db_title }} and the API in containers |
+| `task fix:linter` | Auto-fix lint issues and format |
+| `task check:all` | Every gate: lint, types, dead code, tests + coverage, architecture |
+| `task docs:serve` | Serve this documentation on http://127.0.0.1:8001 |
+
+## Tests
+
+| Tier | Path | What it covers |
+|------|------|----------------|
+| Unit | `tests/unit` | Domain and use cases with in-memory fakes — no I/O |
+| Integration | `tests/integration` | Repositories and the HTTP API against a database |
+| Architecture | `tests/architecture` | The import-linter contracts |
+
+{% if db_family == 'sql' -%}
+Integration tests run on an in-memory-style **SQLite** file, so they need no running
+service. They prove the repositories and the API; {{ db_title }}-specific behaviour is
+exercised by `task {{ container }}:smoke` against the real engine.
+{%- elif db == 'mongo' -%}
+Integration tests need a reachable **MongoDB**: `task test:db` starts the local one. Each
+test works in its own throwaway database, which is dropped afterwards.
+{%- else -%}
+Integration tests run against **moto**, an in-process DynamoDB emulator, so they need no
+running service. Each test gets its own tables.
+{%- endif %}
+
+```bash
+task test:unit
+task test:integration
+task test:coverage       # fails under 95 % coverage
+```
+
+Tests run in parallel and in random order; add `-n0` to debug one serially:
+`uv run pytest tests/unit -n0 -k name`.
+
+## Quality gates
+
+| Task | Tool |
+|------|------|
+| `task check:linter` | ruff (lint, import order, format) |
+| `task check:types` | pyright |
+| `task check:deadcode` | vulture |
+| `task check:architecture` | import-linter |
+| `task test:coverage` | pytest + coverage |
+
+CI (`{{ ci_file }}`) runs the same five tasks as independent jobs.

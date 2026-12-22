@@ -2,33 +2,35 @@
 
 {{ description }}
 
-A **modular monolith** built with **{{ framework_title }}**, Domain-Driven Design and a layered
-architecture per bounded context.
+A **modular monolith** on **{{ framework_title }}** and **{{ db_title }}**: bounded contexts, each
+layered as domain → application → infrastructure.
 
 ## Quick start
 
 ```bash
-task env:create     # uv sync + seed .env from .env.example
-task check:all      # ruff, pyright, vulture, tests + coverage, import-linter
-task docker:up      # PostgreSQL → Atlas migrations → API on http://localhost:8000
-task docker:smoke   # /health + an items round-trip against the running stack
-task help           # every available task
+task env:create          # uv sync + seed .env from .env.example
+task {{ container }}:up           # {{ db_title }} and the API on http://localhost:8000
+task {{ container }}:smoke        # /health + a dummies round-trip against the running stack
+{%- if db_family != 'sql' %}
+task test:db             # the {{ db_title }} the integration tests run against
+{%- endif %}
+task check:all           # ruff, pyright, vulture, tests + coverage, import-linter
+task                     # every available task
 ```
 
-Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) and Docker
-(only for the local stack and migrations — the test suite runs on SQLite).
+Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) and
+{{ 'Podman (with a compose provider)' if container == 'podman' else 'Docker' }}.
 
 ## API
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Liveness + database check (`503` when degraded) |
-| `GET` | `/` | Service name |
-| `POST` | `/api/v1/items` | Create an item |
-| `GET` | `/api/v1/items?limit=&offset=` | List items (paginated) |
-| `GET` | `/api/v1/items/{id}` | Get one item |
-| `PATCH` | `/api/v1/items/{id}` | Update an item |
-| `DELETE` | `/api/v1/items/{id}` | Soft-delete an item |
+| `POST` | `/api/v1/dummies` | Create a dummy |
+| `GET` | `/api/v1/dummies?limit=&offset=` | List dummies (paginated) |
+| `GET` | `/api/v1/dummies/{id}` | Get one dummy |
+| `PATCH` | `/api/v1/dummies/{id}` | Update a dummy |
+| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy |
 {%- if framework == 'fastapi' %}
 
 Interactive docs: <http://localhost:8000/docs>.
@@ -37,60 +39,51 @@ Interactive docs: <http://localhost:8000/docs>.
 Interactive docs: <http://localhost:8000/schema>.
 {%- endif %}
 
-`items` is an **example** bounded context: a complete vertical slice to copy, rename or delete
+`dummy` is an **example** bounded context: a complete vertical slice to copy, rename or delete
 once your own domain exists.
 
 ## Layout
 
 ```
 src/{{ module_name }}/
+├── core/                  # settings, logging, telemetry, the root DI container
 ├── contexts/
-│   ├── shared/              # shared kernel: aggregate base, events, exceptions, DB session, UoW
-│   └── items/               # example bounded context
-│       ├── domain/          # entities, value objects, events, repository interfaces (pure Python)
-│       ├── application/     # commands, queries, DTOs — depend on domain interfaces only
-│       ├── infrastructure/  # SQLAlchemy models, repositories, mappers
-│       └── container.py     # DI wiring; the only module that crosses all three layers
-├── core/                    # settings, logging, root ApplicationContainer, model registry
-└── presentation/api/        # {{ framework_title }} app: the ONLY place the web framework is imported
-migrations/                  # Atlas versioned SQL migrations
-tests/                       # unit (fakes) · integration (SQLite + real HTTP) · architecture
+│   ├── shared/            # shared kernel: base classes, database, event bus
+│   └── dummy/             # example bounded context
+│       ├── domain.py          # entity, id, events, errors, repository port (pure Python)
+│       ├── application.py     # one class per use case
+│       ├── infrastructure.py  # the {{ db_title }} repository
+│       └── container.py       # binds the port to its adapter
+└── presentation/api/      # {{ framework_title }}: the only place the web framework is imported
+tests/                     # unit (fakes) · integration (database + real HTTP) · architecture
+docs/                      # the documentation site (task docs:serve)
+observability/             # local OpenTelemetry Collector, Tempo, Prometheus, Grafana
 ```
 
-## Rules of the house
+## Documentation
 
-- `domain → application → infrastructure`, never reversed; enforced by `import-linter`
-  (`task check:architecture`).
-- Bounded contexts never import each other's internals; cross-context access goes through a
-  port wired in `core/di/container.py`.
-- The web framework lives in `presentation/` only. Route handlers call use cases; no business
-  logic in handlers.
-- Coverage gate: **≥ 95%** (`task test:coverage`).
+`task docs:serve` serves the full documentation on <http://127.0.0.1:8001>:
+architecture and its rules, development workflow, and operations (containers, database,
+configuration, observability).
 
-## AI-assisted development
-
-- `.harness/` — the **agent harness**: role charters (Lead, Developer, Architect, Tester, DevOps,
-  SRE) with each role's responsibilities and boundaries. Start at `.harness/README.md`.
-- `.claude/rules/` — the conventions those roles enforce (architecture, coding style, testing).
-- `.claude/skills/` — step-by-step guides for adding a bounded context or a use case.
+Observability is off by default; set `OBSERVABILITY_ENABLE=true` and run
+`task observability:up` to get traces and metrics in Grafana.
 {%- if framework == 'flask' %}
 
 ## Flask and async
 
-Use cases and repositories are `async` (SQLAlchemy asyncio + asyncpg). Flask is a WSGI framework,
-so every async view runs on its own event loop; pooled async connections cannot be shared across
-loops, which is why `DB_POOL_ENABLED` defaults to `false` here (one connection per transaction).
-Put PgBouncer in front of PostgreSQL if you need pooling under load.
+Use cases and repositories are `async`. Flask is a WSGI framework, so every async view runs on
+its own event loop, and database connections cannot be shared across loops
+{%- if db_family == 'sql' %}: `DB_POOL_ENABLED` defaults to `false` here (one connection per
+transaction). Put a pooling proxy in front of the database if you need pooling under load.
+{%- elif db == 'mongo' %}: the MongoDB client is reopened whenever the loop changes.
+{%- else %}: each DynamoDB operation opens its own connection.
+{%- endif %}
 {%- endif %}
 
-## Database migrations
+## AI-assisted development
 
-Schema changes are versioned SQL files under `migrations/versions/`, applied by
-[Atlas](https://atlasgo.io/) (run through Docker — nothing to install):
-
-```bash
-task atlas:new NAME=add_orders   # create an empty migration to hand-edit
-task atlas:hash                  # refresh atlas.sum after editing
-task atlas:migrate               # apply to the running local database
-task atlas:status
-```
+- `.harness/` — role charters (Lead, Developer, Architect, Tester, DevOps, SRE). Start at
+  `.harness/README.md`.
+- `.claude/rules/` — the conventions those roles enforce (architecture, coding style, testing).
+- `.claude/skills/` — step-by-step guides for adding a bounded context or a use case.

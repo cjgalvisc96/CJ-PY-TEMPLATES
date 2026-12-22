@@ -1,8 +1,5 @@
-from {{ module_name }}.contexts.shared.domain.entities.aggregate import AggregateRoot
-from {{ module_name }}.contexts.shared.domain.events.base import DomainEvent
-from {{ module_name }}.contexts.shared.infrastructure.messaging.in_memory_bus import (
-    InMemoryEventPublisher,
-)
+from {{ module_name }}.contexts.shared.domain import AggregateRoot, DomainEvent
+from {{ module_name }}.contexts.shared.infrastructure.event_bus import InMemoryEventPublisher
 
 
 def test_aggregate_records_and_pulls_events():

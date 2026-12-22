@@ -1,0 +1,68 @@
+"""Dummy persistence on SQLAlchemy."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import String, Text, func, select
+from sqlalchemy.orm import Mapped, mapped_column
+
+from {{ module_name }}.contexts.dummy.domain import Dummy, DummyId, DummyRepository
+from {{ module_name }}.contexts.shared.infrastructure.database import BaseModel, current_session
+
+
+class DummyModel(BaseModel):
+    __tablename__ = "dummies"
+
+    name: Mapped[str] = mapped_column(String(200))
+    # Nullable because some engines (Oracle) store '' as NULL; the domain always sees a str.
+    description: Mapped[str | None] = mapped_column(Text)
+
+
+def _to_entity(model: DummyModel) -> Dummy:
+    return Dummy(id=DummyId(model.id), name=model.name, description=model.description or "")
+
+
+class SqlAlchemyDummyRepository(DummyRepository):
+    async def _find(self, dummy_id: DummyId) -> DummyModel | None:
+        model = await current_session().get(DummyModel, dummy_id.value)
+        return None if model is None or model.deleted_at is not None else model
+
+    async def add(self, dummy: Dummy) -> None:
+        session = current_session()
+        session.add(
+            DummyModel(id=dummy.id.value, name=dummy.name, description=dummy.description or None)
+        )
+        await session.flush()
+
+    async def get(self, dummy_id: DummyId) -> Dummy | None:
+        model = await self._find(dummy_id)
+        return _to_entity(model) if model else None
+
+    async def list(self, *, limit: int = 50, offset: int = 0) -> list[Dummy]:
+        statement = (
+            select(DummyModel)
+            .where(DummyModel.deleted_at.is_(None))
+            .order_by(DummyModel.created_at, DummyModel.id)
+            .limit(limit)
+            .offset(offset)
+        )
+        return [_to_entity(model) for model in await current_session().scalars(statement)]
+
+    async def count(self) -> int:
+        statement = (
+            select(func.count()).select_from(DummyModel).where(DummyModel.deleted_at.is_(None))
+        )
+        return await current_session().scalar(statement) or 0
+
+    async def update(self, dummy: Dummy) -> None:
+        model = await self._find(dummy.id)
+        if model is None:
+            raise ValueError(f"Dummy not found for update: {dummy.id}")
+        model.name = dummy.name
+        model.description = dummy.description or None
+        await current_session().flush()
+
+    async def delete(self, dummy_id: DummyId) -> None:
+        model = await self._find(dummy_id)
+        if model is not None:
+            model.deleted_at = datetime.now(UTC)
+            await current_session().flush()

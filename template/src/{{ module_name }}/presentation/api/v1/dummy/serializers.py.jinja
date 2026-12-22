@@ -1,0 +1,35 @@
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from {{ module_name }}.contexts.dummy.application import (
+    CreateDummyInput,
+    DummyOutput,
+    UpdateDummyInput,
+)
+
+
+class CreateDummyRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = ""
+
+    def to_input(self) -> CreateDummyInput:
+        return CreateDummyInput(name=self.name, description=self.description)
+
+
+class UpdateDummyRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+
+    def to_input(self) -> UpdateDummyInput:
+        return UpdateDummyInput(name=self.name, description=self.description)
+
+
+class DummyResponse(BaseModel):
+    id: UUID
+    name: str
+    description: str
+
+    @classmethod
+    def from_output(cls, dto: DummyOutput) -> DummyResponse:
+        return cls.model_validate(dto, from_attributes=True)

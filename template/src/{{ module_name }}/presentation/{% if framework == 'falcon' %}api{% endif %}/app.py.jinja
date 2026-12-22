@@ -6,12 +6,12 @@ import falcon
 import falcon.asgi
 
 from {{ module_name }}.core.config import Settings, get_settings
-from {{ module_name }}.core.di.container import ApplicationContainer, build_container
+from {{ module_name }}.core.container import ApplicationContainer, build_container
 from {{ module_name }}.presentation.api.error_handlers import register_error_handlers
 from {{ module_name }}.presentation.api.health import check_health
-from {{ module_name }}.presentation.api.v1.items.resources import (
-    ItemCollectionResource,
-    ItemResource,
+from {{ module_name }}.presentation.api.v1.dummy.resources import (
+    DummyCollectionResource,
+    DummyResource,
 )
 
 if TYPE_CHECKING:
@@ -66,6 +66,6 @@ def create_app(
 
     app.add_route("/health", _HealthResource(container))
     app.add_route("/", _RootResource(settings))
-    app.add_route("/api/v1/items", ItemCollectionResource(container))
-    app.add_route("/api/v1/items/{item_id:uuid}", ItemResource(container))
+    app.add_route("/api/v1/dummies", DummyCollectionResource(container))
+    app.add_route("/api/v1/dummies/{dummy_id:uuid}", DummyResource(container))
     return app

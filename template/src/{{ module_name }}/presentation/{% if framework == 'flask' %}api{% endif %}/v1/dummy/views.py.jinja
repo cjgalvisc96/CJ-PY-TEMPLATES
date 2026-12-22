@@ -1,0 +1,71 @@
+from uuid import UUID
+
+from flask import Blueprint, current_app, request
+
+from {{ module_name }}.core.container import ApplicationContainer
+from {{ module_name }}.presentation.api.pagination import PageQuery, PageResponse
+from {{ module_name }}.presentation.api.v1.dummy.serializers import (
+    CreateDummyRequest,
+    DummyResponse,
+    UpdateDummyRequest,
+)
+
+blueprint = Blueprint("dummies", __name__)
+
+type JsonBody = dict[str, object]
+
+
+def _container() -> ApplicationContainer:
+    return current_app.extensions["container"]
+
+
+def _json(model: DummyResponse | PageResponse[DummyResponse]) -> JsonBody:
+    return model.model_dump(mode="json")
+
+
+@blueprint.post("")
+async def create_dummy() -> tuple[JsonBody, int]:
+    payload = CreateDummyRequest.model_validate(request.get_json(silent=True) or {})
+    container = _container()
+    command = container.dummy.create_dummy_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(payload.to_input())
+    return _json(DummyResponse.from_output(result)), 201
+
+
+@blueprint.get("")
+async def list_dummies() -> JsonBody:
+    params = PageQuery.model_validate(request.args.to_dict())
+    container = _container()
+    query = container.dummy.list_dummies_query()
+    async with container.shared.unit_of_work().begin():
+        page = await query.execute(limit=params.limit, offset=params.offset)
+    return _json(PageResponse.from_page(page, DummyResponse.from_output))
+
+
+@blueprint.get("/<uuid:dummy_id>")
+async def get_dummy(dummy_id: UUID) -> JsonBody:
+    container = _container()
+    query = container.dummy.get_dummy_query()
+    async with container.shared.unit_of_work().begin():
+        result = await query.execute(dummy_id)
+    return _json(DummyResponse.from_output(result))
+
+
+@blueprint.patch("/<uuid:dummy_id>")
+async def update_dummy(dummy_id: UUID) -> JsonBody:
+    payload = UpdateDummyRequest.model_validate(request.get_json(silent=True) or {})
+    container = _container()
+    command = container.dummy.update_dummy_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(dummy_id, payload.to_input())
+    return _json(DummyResponse.from_output(result))
+
+
+@blueprint.delete("/<uuid:dummy_id>")
+async def delete_dummy(dummy_id: UUID) -> tuple[str, int]:
+    container = _container()
+    command = container.dummy.delete_dummy_command()
+    async with container.shared.unit_of_work().begin():
+        await command.execute(dummy_id)
+    return "", 204

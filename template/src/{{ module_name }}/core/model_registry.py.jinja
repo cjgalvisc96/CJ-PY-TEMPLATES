@@ -1,8 +1,0 @@
-"""Single import point that registers every ORM model on the shared metadata."""
-
-from {{ module_name }}.contexts.items.infrastructure.db.models import ItemModel
-from {{ module_name }}.contexts.shared.infrastructure.db.base_model import Base
-
-__all__ = ["Base", "ItemModel", "metadata"]
-
-metadata = Base.metadata

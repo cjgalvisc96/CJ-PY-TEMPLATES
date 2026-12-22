@@ -1,0 +1,90 @@
+{%- if db_family == 'sql' -%}
+"""Shared fixtures: every test that needs persistence gets a throwaway SQLite database."""
+
+from typing import TYPE_CHECKING
+
+import pytest_asyncio
+
+from {{ module_name }}.contexts.shared.infrastructure.database import Base
+from {{ module_name }}.core.config import Settings
+from {{ module_name }}.core.container import ApplicationContainer, build_container
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
+
+@pytest_asyncio.fixture
+async def container(tmp_path) -> AsyncIterator[ApplicationContainer]:
+    container = build_container(Settings(debug=True))
+    container.config.database_dsn.from_value(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
+    database = container.shared.database()
+    async with database.engine.begin() as connection:
+        # Importing the container imported every model, so the metadata is complete.
+        await connection.run_sync(Base.metadata.create_all)
+    yield container
+    await database.dispose()
+{%- elif db_family == 'mongo' -%}
+"""Shared fixtures: every test that needs persistence gets a throwaway MongoDB database.
+
+These tests need a reachable MongoDB (``task test:db`` starts the local one); the
+connection comes from the same settings the application uses.
+"""
+
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+import pytest_asyncio
+
+from {{ module_name }}.core.config import Settings
+from {{ module_name }}.core.container import ApplicationContainer, build_container
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
+
+@pytest_asyncio.fixture
+async def container() -> AsyncIterator[ApplicationContainer]:
+    container = build_container(Settings(debug=True, db_name=f"test_{uuid4().hex}"))
+    database = container.shared.database()
+    yield container
+    await database.drop()
+    await database.dispose()
+{%- else -%}
+"""Shared fixtures: every test that needs persistence gets its own DynamoDB tables.
+
+These tests need DynamoDB Local (``task test:db`` starts it). They never touch AWS:
+without ``DYNAMODB_ENDPOINT_URL`` they fall back to the local endpoint.
+"""
+
+import os
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+
+from {{ module_name }}.core.config import Settings
+from {{ module_name }}.core.container import ApplicationContainer, build_container
+from {{ module_name }}.db_init import TABLES
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
+os.environ.setdefault("AWS_ACCESS_KEY_ID", "local")
+os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "local")
+
+
+@pytest.fixture
+def settings() -> Settings:
+    endpoint = Settings().dynamodb_endpoint_url or "http://localhost:8100"
+    return Settings(
+        debug=True, dynamodb_endpoint_url=endpoint, dynamodb_table_prefix=f"test-{uuid4().hex}-"
+    )
+
+
+@pytest_asyncio.fixture
+async def container(settings) -> AsyncIterator[ApplicationContainer]:
+    container = build_container(settings)
+    await container.shared.database().ensure_tables(TABLES)
+    yield container
+{%- endif %}

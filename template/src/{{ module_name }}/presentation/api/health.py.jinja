@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from {{ module_name }}.core.di.container import ApplicationContainer
+    from {{ module_name }}.core.container import ApplicationContainer
 
 
 async def check_health(container: ApplicationContainer) -> tuple[bool, dict[str, object]]:

@@ -1,6 +1,10 @@
-"""Application settings (Pydantic BaseSettings), sourced from .env / environment."""
+"""Application settings, read from the environment (and ``.env``)."""
 
-from functools import cached_property
+from functools import lru_cache
+from typing import Any
+{%- if db != 'dynamo' %}
+from urllib.parse import quote_plus
+{%- endif %}
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,48 +15,76 @@ class Settings(BaseSettings):
     app_name: str = "{{ app_name }}"
     debug: bool = False
     log_level: str = "INFO"
+    cors_allow_origins: str = "*"
 
-    db_echo: bool = False
+{% if db == 'dynamo' %}
+    # Credentials come from the standard AWS chain (environment, profile, role).
+    aws_region: str = "us-east-1"
+    dynamodb_endpoint_url: str = ""  # empty = the real AWS endpoint; set it for DynamoDB Local
+    dynamodb_table_prefix: str = ""
+{%- else %}
     db_host: str = "localhost"
-    db_port: int = 5432
-    db_name: str = "{{ module_name }}"
-    db_user: str = "{{ module_name }}"
+    db_port: int = {{ db_port }}
+    db_name: str = "{{ 'FREEPDB1' if db == 'oracle' else module_name }}"
+    db_user: str = "{{ 'sa' if db == 'mssql' else module_name }}"
     db_password: str = "changeme"
+{%- endif %}
+{%- if db == 'mssql' %}
+    db_trust_server_certificate: bool = False  # true only for a self-signed local server
+{%- endif %}
+{%- if db == 'mongo' %}
+    db_auth_source: str = "admin"
+{%- endif %}
+{%- if db_family == 'sql' %}
+    db_echo: bool = False
     db_pool_size: int = 10
     db_pool_max_overflow: int = 20
 {%- if framework == 'flask' %}
     # Flask runs each async view on its own event loop, and pooled async connections are
-    # bound to the loop that opened them — so pooling stays off (use PgBouncer to pool).
+    # bound to the loop that opened them — so pooling stays off (pool with a proxy instead).
     db_pool_enabled: bool = False
 {%- else %}
     db_pool_enabled: bool = True
 {%- endif %}
+{%- endif %}
 
-    cors_allow_origins: str = "*"
+    # Tracing and metrics are exported over OTLP only when enabled.
+    observability_enable: bool = False
+    otel_exporter_otlp_endpoint: str = "http://localhost:4317"
 
-    @cached_property
+{% if db != 'dynamo' %}
+    @property
     def database_dsn(self) -> str:
+        credentials = f"{quote_plus(self.db_user)}:{quote_plus(self.db_password)}"
+        server = f"{credentials}@{self.db_host}:{self.db_port}"
+{%- if db == 'postgres' %}
+        return f"postgresql+asyncpg://{server}/{self.db_name}"
+{%- elif db == 'mssql' %}
+        trust = "yes" if self.db_trust_server_certificate else "no"
         return (
-            f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
-            f"@{self.db_host}:{self.db_port}/{self.db_name}"
+            f"mssql+aioodbc://{server}/{self.db_name}"
+            f"?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate={trust}"
         )
+{%- elif db == 'oracle' %}
+        return f"oracle+oracledb://{server}/?service_name={self.db_name}"
+{%- elif db == 'mongo' %}
+        return f"mongodb://{server}/?authSource={self.db_auth_source}"
+{%- endif %}
 
+{% endif %}
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+        return [origin.strip() for origin in self.cors_allow_origins.split(",") if origin.strip()]
 
-    def as_provider_dict(self) -> dict:
-        """Flat dict fed into the DI Configuration provider, including derived values."""
-        data = self.model_dump()
-        data["database_dsn"] = self.database_dsn
-        return data
+    def as_provider_dict(self) -> dict[str, Any]:
+        """Flat dict fed into the DI Configuration provider, derived values included."""
+{%- if db == 'dynamo' %}
+        return self.model_dump()
+{%- else %}
+        return self.model_dump() | {"database_dsn": self.database_dsn}
+{%- endif %}
 
 
-_settings: Settings | None = None
-
-
+@lru_cache
 def get_settings() -> Settings:
-    global _settings
-    if _settings is None:
-        _settings = Settings()
-    return _settings
+    return Settings()

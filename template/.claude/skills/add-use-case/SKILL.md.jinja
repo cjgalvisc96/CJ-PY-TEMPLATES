@@ -1,70 +1,62 @@
 ---
 name: add-use-case
 description: >-
-  Add a command (write) or query (read) use case to an existing bounded context, with input/output
-  DTOs, constructor-injected ports, DI wiring, a {{ framework_title }} route, and tests.
+  Add a command (write) or query (read) use case to an existing bounded context, with its input
+  and output dataclasses, constructor-injected ports, DI wiring, a {{ framework_title }} route, and
+  tests.
 ---
 
 # Skill: Add a Use Case
 
-Use this to add behavior to an **existing** context. A use case lives in `application/`, depends
-only on `domain/` interfaces, and is exposed through the API. Follow
-`.claude/rules/architecture.md` and `.claude/rules/coding-style.md`.
+Use this to add behaviour to an **existing** context. A use case lives in the context's
+`application.py`, depends only on its `domain.py`, and is exposed through the API. Follow
+`.claude/rules/architecture.md` and `.claude/rules/coding-style.md`. The `dummy` context is the
+reference.
 
-## Decide: command or query?
+## Command or query?
 
-- **Command** (`application/commands/`) — a **write**: mutates state (e.g. `CreateItemCommand`).
-- **Query** (`application/queries/`) — a **read**: returns data without mutation (e.g.
-  `ListItemsQuery`). List queries return a `Page[T]` (`shared/application/page.py`); the repository
-  exposes `count(...)` next to `list(...)`, and the route serializes via
+- **Command** — a **write**: it changes state (e.g. `CreateDummyCommand`).
+- **Query** — a **read**: it returns data and changes nothing (e.g. `ListDummiesQuery`). A list
+  query returns a `Page[T]` (`contexts/shared/application.py`); the route serializes it with
   `PageResponse[T].from_page(...)`.
 
 ## Steps
 
-### 1. Define the DTOs
+### 1. Domain first, if the rules change
 
-In `application/dto/`, add the input and output DTOs. DTOs are the **application boundary** and are
-distinct from API serializers (the HTTP boundary).
+If the use case changes state the aggregate should own, add the behaviour (and its invariants) to
+the entity in `domain.py`, raising a domain exception defined there. If it needs new persistence,
+add the method to the repository port and implement it in `infrastructure.py`.
 
-### 2. Identify the ports it needs
+### 2. Write the use case in `application.py`
 
-The use case depends on **domain interfaces** only (e.g. `ItemRepository`). If it needs another
-context's data, declare a **read-only port** in `application/ports/`; it is satisfied by an adapter
-wired at the root `ApplicationContainer`.
-
-### 3. Write the use case
-
-One class, one responsibility, ports injected via the **constructor**, no DB or web-framework
-concerns:
+Add the input/output dataclasses it needs, then one class with a single `execute`, its ports
+injected through the constructor, and no database or web-framework concerns:
 
 ```python
-class ArchiveItemCommand:
-    def __init__(self, repository: ItemRepository) -> None:
+class ArchiveDummyCommand:
+    def __init__(self, repository: DummyRepository) -> None:
         self._repository = repository
 
-    async def execute(self, item_id: UUID) -> ItemOutput:
-        ...
+    async def execute(self, dummy_id: UUID) -> DummyOutput: ...
 ```
 
-If it changes state the aggregate should own, add the behavior (and its invariants) to the entity
-first, and raise domain exceptions from `domain/exceptions.py`.
-
-### 4. Wire it in the context container
+### 3. Wire it
 
 Register it as a provider in the context's `container.py`.
 
-### 5. Expose it
+### 4. Expose it
 
 Add a route in `presentation/api/v1/<context>/{{ routes_module }}.py`: resolve the use case from the
-container, open a Unit of Work, call it, and map input/output via `serializers.py`. No business
-logic in the handler. New domain exception types map to HTTP statuses in
-`presentation/api/errors.py`.
+container, open a Unit of Work, call it, and map input/output through `serializers.py`. A new kind
+of domain exception gets its HTTP status in `presentation/api/errors.py`.
 
-### 6. Tests
+### 5. Tests
 
-- **Unit** (`tests/unit/<context>/`) — the use case against the in-memory fakes; happy path, edge
+- **Unit** (`tests/unit/<context>/`) — the use case against the in-memory fakes: happy path, edge
   cases, errors.
-- **Integration** (`tests/integration/`) — the new route over real HTTP on SQLite.
+- **Integration** (`tests/integration/`) — the new route over real HTTP, and any new repository
+  method.
 
 ## Verify
 

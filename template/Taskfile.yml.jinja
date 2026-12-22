@@ -3,13 +3,14 @@ version: "3"
 vars:
   PY: "uv run"
   SRC: "src/{{ module_name }}"
-  PROJECT: "{{ app_name }}"
-  API_CMD: "{{ app_name }}-api"
-  COMPOSE: "docker compose"
-  ATLAS_IMAGE: '{% raw %}{{.ATLAS_IMAGE | default "arigaio/atlas:latest"}}{% endraw %}'
-  DB_URL: '{% raw %}{{.DB_URL | default "{% endraw %}postgres://{{ module_name }}:changeme@db:5432/{{ module_name }}?sslmode=disable{% raw %}"}}{% endraw %}'
-{% raw %}  ATLAS_NET: "{{.PROJECT}}-net"
-  HOST_API_PORT: '{{.HOST_API_PORT | default "8000"}}'
+  CONTAINER: "{{ container }}"
+  COMPOSE: "{{ container }} compose"
+  HOST_API_PORT: '{% raw %}{{.HOST_API_PORT | default "8000"}}{% endraw %}'
+{%- if migrations == 'atlas' %}
+  ATLAS_IMAGE: "docker.io/arigaio/atlas:latest"
+  # Expanded by the shell from .env when a task runs.
+  ATLAS_URL: "postgres://$DB_USER:$DB_PASSWORD@db:5432/$DB_NAME?sslmode=disable"
+{%- endif %}
 
 env:
   PYTHONPATH: "src"
@@ -20,11 +21,6 @@ silent: true
 
 tasks:
   default:
-    desc: List available tasks
-    cmds:
-      - task: help
-
-  help:
     desc: List available tasks
     cmds:
       - task --list-all
@@ -39,158 +35,221 @@ tasks:
       - "[ -f .env ] || cp .env.example .env"
 
   run:
-    desc: Run the API on the host with hot reload (needs a reachable database — see .env)
+    desc: Run the API on the host with hot reload (needs the database up — task {{ container }}:up)
     env:
       API_RELOAD: "1"
-      DB_HOST: localhost
     cmds:
-      - "{{.PY}} {{.API_CMD}}"
+      - "{% raw %}{{.PY}}{% endraw %} {{ app_name }}-api"
 
+  # --- Quality gates -----------------------------------------------------------
   check:linter:
     desc: Run ruff (lint + import sort) and verify formatting
     cmds:
-      - "{{.PY}} ruff check {{.SRC}} tests"
-      - "{{.PY}} ruff format --check {{.SRC}} tests"
+      - "{% raw %}{{.PY}}{% endraw %} ruff check {% raw %}{{.SRC}}{% endraw %} tests"
+      - "{% raw %}{{.PY}}{% endraw %} ruff format --check {% raw %}{{.SRC}}{% endraw %} tests"
 
   check:types:
     desc: Static type checking with pyright
     cmds:
-      - "{{.PY}} pyright"
+      - "{% raw %}{{.PY}}{% endraw %} pyright"
 
   check:deadcode:
     desc: Detect dead code with vulture
     cmds:
-      - "{{.PY}} vulture"
+      - "{% raw %}{{.PY}}{% endraw %} vulture"
 
   check:architecture:
-    desc: Enforce DDD layer + bounded-context boundaries via import-linter
+    desc: Enforce the layer and bounded-context boundaries with import-linter
     cmds:
-      - "{{.PY}} lint-imports"
+      - "{% raw %}{{.PY}}{% endraw %} lint-imports"
 
-  check:quality:
-    desc: Full quality gate — lint, types, dead code, coverage threshold
+  check:all:
+    desc: Run every gate — lint, types, dead code, tests + coverage, architecture
     cmds:
       - task: check:linter
       - task: check:types
       - task: check:deadcode
       - task: test:coverage
-
-  check:all:
-    desc: Run every gate — quality + architecture
-    cmds:
-      - task: check:quality
       - task: check:architecture
 
   fix:linter:
     desc: Auto-fix lint issues and format code (ruff)
     cmds:
-      - "{{.PY}} ruff check --fix {{.SRC}} tests"
-      - "{{.PY}} ruff format {{.SRC}} tests"
+      - "{% raw %}{{.PY}}{% endraw %} ruff check --fix {% raw %}{{.SRC}}{% endraw %} tests"
+      - "{% raw %}{{.PY}}{% endraw %} ruff format {% raw %}{{.SRC}}{% endraw %} tests"
 
+  # --- Tests -------------------------------------------------------------------
+{%- if db_family != 'sql' %}
+  test:db:
+    desc: Start the local {{ db_title }} that the integration tests run against
+    deps: [{{ container }}:_check]
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --wait db"
+
+{%- endif %}
   test:unit:
     desc: Run the unit test suite
     cmds:
-      - "{{.PY}} pytest tests/unit"
+      - "{% raw %}{{.PY}}{% endraw %} pytest tests/unit"
 
   test:integration:
-    desc: Run the integration suite (repositories + HTTP API against SQLite)
+    desc: Run the integration suite — repositories and the HTTP API ({{ 'on SQLite' if db_family == 'sql' else 'needs task test:db' }})
     cmds:
-      - "{{.PY}} pytest tests/integration"
+      - "{% raw %}{{.PY}}{% endraw %} pytest tests/integration"
 
   test:all:
     desc: Run the entire test suite (unit + integration + architecture)
     cmds:
-      - "{{.PY}} pytest"
+      - "{% raw %}{{.PY}}{% endraw %} pytest"
 
   test:coverage:
     desc: Run unit + integration with coverage (threshold enforced in pyproject.toml)
     cmds:
-      - "{{.PY}} pytest tests/unit tests/integration --cov --cov-report=term-missing"
+      - "{% raw %}{{.PY}}{% endraw %} pytest tests/unit tests/integration --cov --cov-report=term-missing"
 
   clean:cache:
     desc: Remove the venv and all Python/tooling caches
     cmds:
-      - rm -rf .venv .pytest_cache .ruff_cache .import_linter_cache .coverage coverage.xml htmlcov 2>/dev/null || true
+      - rm -rf .venv .pytest_cache .ruff_cache .import_linter_cache .coverage coverage.xml htmlcov site 2>/dev/null || true
       - find . -type d -name __pycache__ -not -path './.git/*' -prune -exec rm -rf {} + 2>/dev/null || true
 
-  docker:_check:
+  # --- Local stack ({{ container }}) ---------------------------------------------------
+  {{ container }}:_check:
     internal: true
     preconditions:
-      - sh: command -v docker
+      - sh: command -v {% raw %}{{.CONTAINER}}{% endraw %}
+{%- if container == 'podman' %}
+        msg: "Podman not found. Install: https://podman.io/docs/installation"
+{%- else %}
         msg: "Docker not found. Install: https://docs.docker.com/engine/install/"
+{%- endif %}
     cmds:
       - "[ -f .env ] || cp .env.example .env"
 
-  docker:up:
-    desc: "Build and start the local stack: PostgreSQL → Atlas migrations → API (hot reload)"
-    deps: [docker:_check]
+  {{ container }}:up:
+    desc: "Build and start the local stack: {{ db_title }} and the API (hot reload)"
+    deps: [{{ container }}:_check]
     cmds:
-      - "{{.COMPOSE}} up -d --build --wait db app"
-      - echo "API is up → http://localhost:{{.HOST_API_PORT}}  (logs — task docker:logs)"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait db app"
+      - echo "API is up → http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}  (logs — task {{ container }}:logs)"
 
-  docker:down:
+  {{ container }}:down:
     desc: Stop and remove the containers (keeps the database volume)
     cmds:
-      - "{{.COMPOSE}} down"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} down"
 
-  docker:logs:
+  {{ container }}:logs:
     desc: Tail logs from all services
     cmds:
-      - "{{.COMPOSE}} logs -f"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} logs -f"
 
-  docker:shell:
+  {{ container }}:shell:
     desc: Open a shell in the running app container
     cmds:
-      - "{{.COMPOSE}} exec app /bin/bash"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} exec app /bin/bash"
 
-  docker:smoke:
-    desc: Verify the running stack — /health 200 (database ok) and an items round-trip
+  {{ container }}:smoke:
+    desc: Verify the running stack — /health 200 (database ok) and a dummies round-trip
     cmds:
       - |
         set -e
-        base="http://localhost:{{.HOST_API_PORT}}"
+        base="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}"
         echo "GET /health";  curl -fsS "$base/health"; echo
-        echo "POST /api/v1/items"
-        curl -fsS -X POST "$base/api/v1/items" -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
-        echo "GET /api/v1/items"; curl -fsS "$base/api/v1/items?limit=1"; echo
+        echo "POST /api/v1/dummies"
+        curl -fsS -X POST "$base/api/v1/dummies" -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
+        echo "GET /api/v1/dummies"; curl -fsS "$base/api/v1/dummies?limit=1"; echo
         echo "Stack is healthy."
 
-  docker:prune:
-    desc: Remove ALL of this project's docker resources — containers, images, volumes, networks
+  {{ container }}:prune:
+    desc: Remove ALL of this project's containers, images, volumes and networks
     cmds:
-      - "{{.COMPOSE}} down -v --remove-orphans --rmi local"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml down -v --remove-orphans 2>/dev/null || true"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} down -v --remove-orphans --rmi local"
+{%- if migrations == 'atlas' %}
 
+  # --- Migrations (Atlas) ------------------------------------------------------
   atlas:migrate:
-    desc: Apply pending Atlas migrations to the running Postgres
-    deps: [docker:_check]
+    desc: Apply pending migrations to the running database
+    deps: [{{ container }}:_check]
     cmds:
       - |
-        docker run --rm --network {{.ATLAS_NET}} -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
-          migrate apply --url "{{.DB_URL}}" --dir file://versions
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network {{ app_name }}-net -v "$PWD/migrations:/work:ro" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+          migrate apply --url "{% raw %}{{.ATLAS_URL}}{% endraw %}" --dir file://versions
 
   atlas:status:
-    desc: Show Atlas migration status (applied vs pending) for the running Postgres
-    deps: [docker:_check]
+    desc: Show applied and pending migrations for the running database
+    deps: [{{ container }}:_check]
     cmds:
       - |
-        docker run --rm --network {{.ATLAS_NET}} -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
-          migrate status --url "{{.DB_URL}}" --dir file://versions
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network {{ app_name }}-net -v "$PWD/migrations:/work:ro" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+          migrate status --url "{% raw %}{{.ATLAS_URL}}{% endraw %}" --dir file://versions
 
   atlas:new:
     desc: Create a new empty versioned migration to hand-edit (NAME=add_something)
-    deps: [docker:_check]
+    deps: [{{ container }}:_check]
+    requires:
+      vars: [NAME]
     cmds:
       - |
-        [ -n "{{.NAME}}" ] || { echo "Usage: task atlas:new NAME=<migration_name>" >&2; exit 1; }
-        docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
-          migrate new {{.NAME}} --dir file://versions
-        echo "Edit the new file under migrations/versions/, then run: task atlas:hash"
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+          migrate new {% raw %}{{.NAME}}{% endraw %} --dir file://versions
+      - echo "Edit the new file under migrations/versions/, then run — task atlas:hash"
 
   atlas:hash:
     desc: Recompute migrations/versions/atlas.sum after editing migration files
-    deps: [docker:_check]
+    deps: [{{ container }}:_check]
     cmds:
       - |
-        docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate hash --dir file://versions
-{% endraw %}
+{%- elif migrations == 'alembic' %}
+
+  # --- Migrations (Alembic) — they run inside the stack, where the database is reachable
+  alembic:migrate:
+    desc: Apply pending revisions to the running database
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic upgrade head"
+
+  alembic:status:
+    desc: Show the revision the running database is at
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic current"
+
+  alembic:new:
+    desc: Create a revision from the model changes (NAME="add something")
+    requires:
+      vars: [NAME]
+    cmds:
+      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision --autogenerate -m "{% raw %}{{.NAME}}{% endraw %}"'
+{%- elif migrations == 'init' %}
+
+  # --- Tables ------------------------------------------------------------------
+  db:init:
+    desc: Create the missing DynamoDB tables on the endpoint configured in .env
+    cmds:
+      - "{% raw %}{{.PY}}{% endraw %} {{ app_name }}-db-init"
+{%- endif %}
+
+  # --- Observability -----------------------------------------------------------
+  observability:up:
+    desc: Start the OpenTelemetry Collector, Tempo, Prometheus and Grafana (http://localhost:3000)
+    deps: [{{ container }}:_check]
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml up -d"
+      - echo "Grafana → http://localhost:3000  (set OBSERVABILITY_ENABLE=true in .env, then task {{ container }}:up)"
+
+  observability:down:
+    desc: Stop and remove the observability stack
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml down -v"
+
+  # --- Documentation -----------------------------------------------------------
+  docs:serve:
+    desc: Serve the documentation site on http://127.0.0.1:8001
+    cmds:
+      - "{% raw %}{{.PY}}{% endraw %} --group docs mkdocs serve -a 127.0.0.1:8001"
+
+  docs:build:
+    desc: Build the documentation site into ./site (fails on broken links)
+    cmds:
+      - "{% raw %}{{.PY}}{% endraw %} --group docs mkdocs build --strict"

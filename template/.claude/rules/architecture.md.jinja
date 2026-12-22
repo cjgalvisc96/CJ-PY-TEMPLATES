@@ -11,35 +11,38 @@ Within every bounded context under `src/{{ module_name }}/contexts/`:
 domain ← application ← infrastructure   (imports point inward, never reversed)
 ```
 
-- `domain/` is pure Python: entities, value objects, repository/port **interfaces**, domain
-  services, events. No ORM, no Pydantic, no framework imports.
-- `application/` depends only on `domain/` interfaces. Use cases (`commands/`, `queries/`) take
-  their dependencies via constructor injection and use DTOs at the boundary.
-- `infrastructure/` implements the domain ports: SQLAlchemy models, repositories, mappers, external
-  adapters.
+- `domain` is pure Python: entities, value objects, events, errors and repository/port
+  **interfaces**. No database driver, no Pydantic, no framework imports.
+- `application` depends only on `domain`. One class per use case, dependencies injected through
+  the constructor, plain dataclasses as input and output.
+- `infrastructure` implements the domain ports on {{ db_title }}.
+
+## Keep it simple
+
+- Each layer of a context is **one module** (`domain.py`, `application.py`, `infrastructure.py`).
+  Split a module into a package of the same name only when it grows past a few hundred lines;
+  import paths and contracts do not change.
+- Do not add a layer, base class, port or setting until something needs it.
 
 ## Only `container.py` crosses layers
 
-A context's `container.py` is the **only** module permitted to import across all three layers. It
-sits as a **sibling** to `domain/`, `application/`, and `infrastructure/` — never nested inside
-`infrastructure/`.
+A context's `container.py` is the **only** module permitted to import across its layers: it
+binds each port to its adapter.
 
 ## Context isolation
 
-- Bounded contexts must **not** import each other's internals. `shared` is the only common kernel,
-  and it never imports a bounded context.
-- Cross-context access is via **explicit, read-only ports**: the consuming context declares the
-  port in its `application/ports/`, and an adapter wired at the root `ApplicationContainer`
-  (`core/di/container.py`) satisfies it.
+- Bounded contexts must **not** import each other. `shared` is the only common kernel, and it
+  never imports a bounded context.
+- When a context needs another one's data, it declares a **read-only port** in its own
+  `application` module; an adapter wired in `core/container.py` satisfies it.
 - Reference another context's aggregate by its **id value object**, never by its entity.
 
 ## Presentation purity
 
 - {{ framework_title }} is imported in `presentation/` **only** — never in `contexts/` or `core/`.
-- `presentation/api/` calls `application/` use cases only — no business logic in route handlers.
+- Route handlers call use cases only — no business logic in them.
 - Each handler opens one Unit of Work (`container.shared.unit_of_work().begin()`) around the use
-  case call: one transaction per request.
-- **Serializers map to/from application DTOs, never DB models.** A DB model change must not force
-  an API contract change.
+  case call.
+- **Request/response models map to/from application dataclasses, never to database models.**
 - Domain exceptions are translated to HTTP in one place: `presentation/api/errors.py` (status
   mapping) and `presentation/api/error_handlers.py` (framework hook).

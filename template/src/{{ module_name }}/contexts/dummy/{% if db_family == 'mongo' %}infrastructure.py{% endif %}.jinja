@@ -1,0 +1,69 @@
+"""Dummy persistence on MongoDB."""
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.dummy.domain import Dummy, DummyId, DummyRepository
+
+if TYPE_CHECKING:
+    from pymongo.asynchronous.collection import AsyncCollection
+
+    from {{ module_name }}.contexts.shared.infrastructure.database import Database, Document
+
+_ACTIVE = {"deleted_at": None}
+
+
+def _to_entity(document: Document) -> Dummy:
+    return Dummy(
+        id=DummyId(document["_id"]), name=document["name"], description=document["description"]
+    )
+
+
+class MongoDummyRepository(DummyRepository):
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    @property
+    def _dummies(self) -> AsyncCollection[Document]:
+        return self._database.collection("dummies")
+
+    async def add(self, dummy: Dummy) -> None:
+        now = datetime.now(UTC)
+        await self._dummies.insert_one(
+            {
+                "_id": dummy.id.value,
+                "name": dummy.name,
+                "description": dummy.description,
+                "created_at": now,
+                "updated_at": now,
+                "deleted_at": None,
+            }
+        )
+
+    async def get(self, dummy_id: DummyId) -> Dummy | None:
+        document = await self._dummies.find_one({"_id": dummy_id.value, **_ACTIVE})
+        return _to_entity(document) if document else None
+
+    async def list(self, *, limit: int = 50, offset: int = 0) -> list[Dummy]:
+        cursor = self._dummies.find(_ACTIVE).sort({"created_at": 1, "_id": 1})
+        return [_to_entity(document) async for document in cursor.skip(offset).limit(limit)]
+
+    async def count(self) -> int:
+        return await self._dummies.count_documents(_ACTIVE)
+
+    async def update(self, dummy: Dummy) -> None:
+        changes = {
+            "name": dummy.name,
+            "description": dummy.description,
+            "updated_at": datetime.now(UTC),
+        }
+        result = await self._dummies.update_one(
+            {"_id": dummy.id.value, **_ACTIVE}, {"$set": changes}
+        )
+        if result.matched_count == 0:
+            raise ValueError(f"Dummy not found for update: {dummy.id}")
+
+    async def delete(self, dummy_id: DummyId) -> None:
+        await self._dummies.update_one(
+            {"_id": dummy_id.value, **_ACTIVE}, {"$set": {"deleted_at": datetime.now(UTC)}}
+        )

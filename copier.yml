@@ -66,6 +66,34 @@ module_name:
     "{{ module_name }}" would shadow a dependency — pick another name.
     {% endif %}
 
+db:
+  type: str
+  help: Database
+  choices:
+    PostgreSQL: postgres
+    Microsoft SQL Server: mssql
+    Oracle Database: oracle
+    MongoDB: mongo
+    Amazon DynamoDB: dynamo
+  default: postgres
+
+container:
+  type: str
+  help: Container engine used by the local stack
+  choices:
+    Docker: docker
+    Podman: podman
+  default: docker
+
+owner:
+  type: str
+  help: Owner (team, organisation or registry namespace) that prefixes the image names
+  default: local
+  validator: >-
+    {% if not (owner | regex_search('^[a-z0-9]+([._-][a-z0-9]+)*$')) %}
+    Use lowercase letters and digits, optionally separated by '.', '_' or '-' (e.g. platform-team).
+    {% endif %}
+
 python_version:
   type: str
   help: Python version (3.14 or newer), e.g. 3.15 or 3.15.0
@@ -103,6 +131,43 @@ python_minor:
   type: str
   when: false
   default: "{{ python_version.split('.')[:2] | join('.') }}"
+
+db_family:
+  type: str
+  when: false
+  default: "{{ {'postgres': 'sql', 'mssql': 'sql', 'oracle': 'sql', 'mongo': 'mongo', 'dynamo': 'dynamo'}[db] }}"
+
+db_title:
+  type: str
+  when: false
+  default: "{{ {'postgres': 'PostgreSQL', 'mssql': 'SQL Server', 'oracle': 'Oracle Database', 'mongo': 'MongoDB', 'dynamo': 'DynamoDB'}[db] }}"
+
+db_port:
+  type: str
+  when: false
+  default: "{{ {'postgres': '5432', 'mssql': '1433', 'oracle': '1521', 'mongo': '27017', 'dynamo': '8000'}[db] }}"
+
+# How the schema reaches the database: versioned SQL (Atlas), Alembic revisions,
+# a table-creation script, or nothing at all.
+migrations:
+  type: str
+  when: false
+  default: "{{ {'postgres': 'atlas', 'mssql': 'alembic', 'oracle': 'alembic', 'mongo': 'none', 'dynamo': 'init'}[db] }}"
+
+compose_file:
+  type: str
+  when: false
+  default: "{{ 'compose.yml' if container == 'podman' else 'docker-compose.yml' }}"
+
+container_file:
+  type: str
+  when: false
+  default: "{{ 'Containerfile' if container == 'podman' else 'Dockerfile' }}"
+
+repository_class:
+  type: str
+  when: false
+  default: "{{ {'sql': 'SqlAlchemyDummyRepository', 'mongo': 'MongoDummyRepository', 'dynamo': 'DynamoDummyRepository'}[db_family] }}"
 
 ci_file:
   type: str

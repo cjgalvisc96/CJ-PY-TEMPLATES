@@ -1,0 +1,26 @@
+import pytest
+
+from {{ module_name }}.contexts.dummy.domain import Dummy
+from {{ module_name }}.contexts.dummy.domain import EmptyDummyNameError
+
+
+def test_create_strips_name_and_records_event():
+    dummy = Dummy.create(name="  Widget ", description="A thing")
+    assert dummy.name == "Widget"
+    assert [e.name for e in dummy.pull_events()] == ["DummyCreated"]
+
+
+@pytest.mark.parametrize("bad", ["", "   "])
+def test_empty_name_rejected(bad):
+    with pytest.raises(EmptyDummyNameError):
+        Dummy.create(name=bad)
+
+
+def test_update_details():
+    dummy = Dummy.create(name="Widget")
+    dummy.update_details(name=" Gadget ", description="New")
+    assert (dummy.name, dummy.description) == ("Gadget", "New")
+    dummy.update_details()  # no-op
+    assert (dummy.name, dummy.description) == ("Gadget", "New")
+    with pytest.raises(EmptyDummyNameError):
+        dummy.update_details(name=" ")

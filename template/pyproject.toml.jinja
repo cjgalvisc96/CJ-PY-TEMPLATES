@@ -25,12 +25,32 @@ dependencies = [
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "dependency-injector>=4.41",
+{%- if db_family == 'sql' %}
     "sqlalchemy[asyncio]>=2.0",
+{%- endif %}
+{%- if db == 'postgres' %}
     "asyncpg>=0.29",
+{%- elif db == 'mssql' %}
+    "aioodbc>=0.5",  # needs the Microsoft ODBC Driver 18 on the machine (see the docs)
+    "alembic>=1.16",
+{%- elif db == 'oracle' %}
+    "oracledb>=2.4",
+    "alembic>=1.16",
+{%- elif db == 'mongo' %}
+    "pymongo>=4.13",
+{%- elif db == 'dynamo' %}
+    "aioboto3>=13.0",
+{%- endif %}
+    "opentelemetry-sdk>=1.30",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.30",
+    "opentelemetry-instrumentation-{{ 'wsgi' if framework == 'flask' else 'asgi' }}>=0.51b0",
 ]
 
 [project.scripts]
 {{ app_name }}-api = "{{ module_name }}.presentation.api.main:main"
+{%- if db == 'dynamo' %}
+{{ app_name }}-db-init = "{{ module_name }}.db_init:main"
+{%- endif %}
 
 [dependency-groups]
 dev = [
@@ -45,8 +65,13 @@ test = [
     "pytest-cov>=5.0",
     "pytest-xdist>=3.5",      # parallel test execution (-n)
     "pytest-randomly>=3.15",  # randomized test order each run
+{%- if db_family == 'sql' %}
     "aiosqlite>=0.20",
+{%- endif %}
     "httpx>=0.27",
+]
+docs = [
+    "mkdocs-material>=9.5",
 ]
 
 [tool.uv]
@@ -94,6 +119,7 @@ branch = true
 source = ["src/{{ module_name }}"]
 omit = [
     "*/main.py",  # server bootstrap entrypoint
+    "*/core/telemetry.py",  # OpenTelemetry wiring, needs a collector
 ]
 
 [tool.coverage.report]
@@ -107,6 +133,12 @@ pythonVersion = "{{ python_minor }}"
 typeCheckingMode = "standard"
 reportMissingImports = true
 
+{% if migrations == 'alembic' -%}
+[tool.alembic]
+script_location = "migrations"
+prepend_sys_path = ["src"]
+
+{% endif -%}
 [tool.vulture]
 paths = ["src"]
 min_confidence = 70
@@ -124,10 +156,10 @@ containers = ["{{ module_name }}.contexts.shared"]
 exhaustive = false
 
 [[tool.importlinter.contracts]]
-name = "Items context layering"
+name = "Dummy context layering"
 type = "layers"
 layers = ["infrastructure", "application", "domain"]
-containers = ["{{ module_name }}.contexts.items"]
+containers = ["{{ module_name }}.contexts.dummy"]
 exhaustive = false
 
 # --- Bounded-context isolation ---
@@ -137,7 +169,7 @@ exhaustive = false
 # [[tool.importlinter.contracts]]
 # name = "Bounded contexts are independent"
 # type = "independence"
-# modules = ["{{ module_name }}.contexts.items", "{{ module_name }}.contexts.<other>"]
+# modules = ["{{ module_name }}.contexts.dummy", "{{ module_name }}.contexts.<other>"]
 
 # --- Domain purity: no framework leakage into domain layers ---
 [[tool.importlinter.contracts]]
@@ -145,13 +177,20 @@ name = "Domain layers are framework-free"
 type = "forbidden"
 source_modules = [
     "{{ module_name }}.contexts.shared.domain",
-    "{{ module_name }}.contexts.items.domain",
+    "{{ module_name }}.contexts.dummy.domain",
 ]
 forbidden_modules = [
     "{{ framework }}",
     "pydantic",
-    "sqlalchemy",
     "dependency_injector",
+{%- if db_family == 'sql' %}
+    "sqlalchemy",
+{%- elif db == 'mongo' %}
+    "pymongo",
+{%- else %}
+    "aioboto3",
+    "boto3",
+{%- endif %}
 ]
 
 # --- Shared kernel direction: contexts depend on shared, never the reverse ---
@@ -159,7 +198,7 @@ forbidden_modules = [
 name = "Shared kernel does not import bounded contexts"
 type = "forbidden"
 source_modules = ["{{ module_name }}.contexts.shared"]
-forbidden_modules = ["{{ module_name }}.contexts.items"]
+forbidden_modules = ["{{ module_name }}.contexts.dummy"]
 
 # --- The web framework stays in the presentation layer ---
 [[tool.importlinter.contracts]]
@@ -173,5 +212,5 @@ forbidden_modules = ["{{ framework }}"]
 name = "Presentation depends on application, not infrastructure"
 type = "forbidden"
 source_modules = ["{{ module_name }}.presentation"]
-forbidden_modules = ["{{ module_name }}.contexts.items.infrastructure"]
+forbidden_modules = ["{{ module_name }}.contexts.dummy.infrastructure"]
 allow_indirect_imports = true

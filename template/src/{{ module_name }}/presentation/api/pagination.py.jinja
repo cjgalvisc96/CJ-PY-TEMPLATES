@@ -3,7 +3,7 @@ from typing import Any
 
 from pydantic import BaseModel{% if framework in ['flask', 'falcon'] %}, Field{% endif %}
 
-from {{ module_name }}.contexts.shared.application.page import Page
+from {{ module_name }}.contexts.shared.application import Page
 
 {% if framework in ['flask', 'falcon'] -%}
 

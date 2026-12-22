@@ -1,0 +1,19 @@
+"""Create the missing DynamoDB tables — the counterpart of a schema migration.
+
+Runs once before the API starts (``{{ app_name }}-db-init``), never inside the API process.
+"""
+
+import asyncio
+import logging
+
+from {{ module_name }}.contexts.dummy.infrastructure import DUMMIES_TABLE
+from {{ module_name }}.core.container import build_container
+from {{ module_name }}.core.logging import configure_logging
+
+TABLES = (DUMMIES_TABLE,)
+
+
+def main() -> None:
+    configure_logging()
+    asyncio.run(build_container().shared.database().ensure_tables(TABLES))
+    logging.getLogger(__name__).info("db.init.done", extra={"tables": TABLES})

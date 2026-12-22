@@ -1,7 +1,7 @@
 import logging
 
 from {{ module_name }}.core.config import Settings, get_settings
-from {{ module_name }}.core.di.container import build_container
+from {{ module_name }}.core.container import build_container
 from {{ module_name }}.core.logging import configure_logging
 
 
@@ -11,27 +11,48 @@ def test_configure_logging_sets_level_and_emits_json(capsys):
     try:
         raise ValueError("boom")
     except ValueError:
-        logging.getLogger("test").exception("failed", extra={"item_id": "42"})
+        logging.getLogger("test").exception("failed", extra={"dummy_id": "42"})
     line = capsys.readouterr().err
     assert '"message": "failed"' in line
-    assert '"item_id": "42"' in line
+    assert '"dummy_id": "42"' in line
     assert "ValueError: boom" in line
     configure_logging("not-a-level")  # falls back to INFO
     assert logging.getLogger().level == logging.INFO
 
 
+{% if db == 'dynamo' -%}
+def test_settings_feed_the_container_config():
+    settings = Settings(aws_region="eu-west-1", cors_allow_origins="http://a, http://b")
+    assert settings.cors_origin_list == ["http://a", "http://b"]
+    assert settings.as_provider_dict()["aws_region"] == "eu-west-1"
+{%- else -%}
 def test_settings_derive_dsn_and_cors_origins():
     settings = Settings(
         db_user="u",
-        db_password="p",
+        db_password="p@ss",  # escaped in the DSN
         db_host="h",
         db_port=1,
         db_name="d",
         cors_allow_origins="http://a, http://b",
+{%- if db == 'mssql' %}
+        db_trust_server_certificate=False,
+{%- endif %}
     )
-    assert settings.database_dsn == "postgresql+asyncpg://u:p@h:1/d"
+{%- if db == 'postgres' %}
+    assert settings.database_dsn == "postgresql+asyncpg://u:p%40ss@h:1/d"
+{%- elif db == 'mssql' %}
+    assert settings.database_dsn.startswith("mssql+aioodbc://u:p%40ss@h:1/d?driver=ODBC")
+    assert settings.database_dsn.endswith("TrustServerCertificate=no")
+    trusting = Settings(db_trust_server_certificate=True)
+    assert trusting.database_dsn.endswith("TrustServerCertificate=yes")
+{%- elif db == 'oracle' %}
+    assert settings.database_dsn == "oracle+oracledb://u:p%40ss@h:1/?service_name=d"
+{%- elif db == 'mongo' %}
+    assert settings.database_dsn == "mongodb://u:p%40ss@h:1/?authSource=admin"
+{%- endif %}
     assert settings.cors_origin_list == ["http://a", "http://b"]
     assert settings.as_provider_dict()["database_dsn"] == settings.database_dsn
+{%- endif %}
 
 
 def test_get_settings_is_cached_and_feeds_the_container():

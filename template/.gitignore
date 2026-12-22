@@ -24,3 +24,6 @@ coverage.xml
 
 # OS
 .DS_Store
+
+# Docs build
+site/

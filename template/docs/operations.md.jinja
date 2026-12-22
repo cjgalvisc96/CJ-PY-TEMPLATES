@@ -1,0 +1,115 @@
+# Operations
+
+## Local stack
+
+`task {{ container }}:up` builds the image and starts everything with {{ 'Podman' if container == 'podman' else 'Docker' }} Compose:
+
+{% if migrations == 'atlas' -%}
+1. **{{ db_title }}**
+2. **Atlas** applies the versioned SQL in `migrations/versions/`
+3. **API** with hot reload on http://localhost:8000
+{%- elif migrations == 'alembic' -%}
+1. **{{ db_title }}**
+2. **Alembic** applies the revisions in `migrations/versions/`
+3. **API** with hot reload on http://localhost:8000
+{%- elif migrations == 'init' -%}
+1. **DynamoDB Local**
+2. **db-init** creates the missing tables (`{{ app_name }}-db-init`)
+3. **API** with hot reload on http://localhost:8000
+{%- else -%}
+1. **{{ db_title }}**
+2. **API** with hot reload on http://localhost:8000
+{%- endif %}
+
+| Task | What it does |
+|------|--------------|
+| `task {{ container }}:up` / `{{ container }}:down` | Start / stop the stack |
+| `task {{ container }}:logs` | Tail the logs |
+| `task {{ container }}:smoke` | Check `/health` and a create/list round-trip |
+| `task {{ container }}:prune` | Remove the project's containers, images and volumes |
+
+The images are named `OWNER/{{ app_name }}`; `OWNER` comes from `.env`.
+
+## Database
+
+{% if migrations == 'atlas' -%}
+The schema lives in versioned SQL files, applied by [Atlas](https://atlasgo.io/).
+
+| Task | What it does |
+|------|--------------|
+| `task atlas:new NAME=add_something` | Create an empty migration to edit |
+| `task atlas:hash` | Recompute `atlas.sum` after editing a migration |
+| `task atlas:migrate` | Apply pending migrations to the running database |
+| `task atlas:status` | Show applied and pending migrations |
+{%- elif migrations == 'alembic' -%}
+The schema lives in [Alembic](https://alembic.sqlalchemy.org/) revisions under
+`migrations/versions/`.
+
+| Task | What it does |
+|------|--------------|
+| `task alembic:new NAME="add something"` | Create a revision from the model changes |
+| `task alembic:migrate` | Apply pending revisions to the running database |
+| `task alembic:status` | Show the current revision |
+{%- if db == 'mssql' %}
+
+!!! note "ODBC driver"
+    SQL Server is reached through the **Microsoft ODBC Driver 18**. The container image
+    installs it; to run the API on the host (`task run`), install it there too.
+{%- endif %}
+{%- elif migrations == 'init' -%}
+DynamoDB has no schema migrations: tables are created by `{{ app_name }}-db-init`
+(`task db:init`), which only adds the missing ones. Each context names its tables in its
+`infrastructure.py`; list them in `src/{{ module_name }}/db_init.py`.
+
+Locally the service talks to DynamoDB Local (`DYNAMODB_ENDPOINT_URL`). On AWS, leave that
+variable empty and grant the task role access to the tables.
+{%- else -%}
+MongoDB needs no migrations: collections appear on first write. Create indexes where the
+context that owns the collection is wired.
+{%- endif %}
+
+## Configuration
+
+Everything is configured through environment variables (`.env` locally — see
+`.env.example` for the full list).
+
+| Variable | Purpose |
+|----------|---------|
+| `OWNER` | Owner/namespace that prefixes the image names |
+| `LOG_LEVEL` | Log level of the JSON logs |
+{%- if db == 'dynamo' %}
+| `AWS_REGION`, `DYNAMODB_ENDPOINT_URL`, `DYNAMODB_TABLE_PREFIX` | DynamoDB connection |
+{%- else %}
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | {{ db_title }} connection |
+{%- endif %}
+| `CORS_ALLOW_ORIGINS` | Comma-separated allowed origins |
+| `OBSERVABILITY_ENABLE` | `true` to export traces and metrics (default `false`) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to export them (OTLP/gRPC) |
+
+## Observability
+
+Logs are always structured JSON on stdout. Traces and metrics are **off by default**; with
+`OBSERVABILITY_ENABLE=true` every HTTP request produces a span and HTTP metrics, exported
+over OTLP.
+
+A local stack is included in `observability/`:
+
+```mermaid
+flowchart LR
+    app -- OTLP --> collector[OpenTelemetry Collector]
+    collector -- traces --> Tempo
+    Prometheus -- scrapes --> collector
+    Grafana --> Tempo
+    Grafana --> Prometheus
+```
+
+```bash
+task {{ container }}:up              # the application stack
+task observability:up       # collector, Tempo, Prometheus, Grafana
+# set OBSERVABILITY_ENABLE=true in .env, then:
+task {{ container }}:up              # recreate the API with the new setting
+```
+
+Open Grafana on http://localhost:3000 — the **HTTP overview** dashboard shows request rate,
+error rate and latency; **Explore → Tempo** shows the traces. `task observability:down`
+removes the stack.

@@ -1,0 +1,30 @@
+"""Wires the dummy context — the one place that knows which adapter backs each port."""
+
+from dependency_injector import containers, providers
+
+from {{ module_name }}.contexts.dummy.application import (
+    CreateDummyCommand,
+    DeleteDummyCommand,
+    GetDummyQuery,
+    ListDummiesQuery,
+    UpdateDummyCommand,
+)
+from {{ module_name }}.contexts.dummy.infrastructure import {{ repository_class }}
+
+
+class DummyContainer(containers.DeclarativeContainer):
+    shared = providers.DependenciesContainer()
+
+{% if db_family == 'sql' %}
+    dummy_repository = providers.Factory({{ repository_class }})
+{%- else %}
+    dummy_repository = providers.Factory({{ repository_class }}, database=shared.database)
+{%- endif %}
+
+    create_dummy_command = providers.Factory(
+        CreateDummyCommand, repository=dummy_repository, publisher=shared.event_publisher
+    )
+    update_dummy_command = providers.Factory(UpdateDummyCommand, repository=dummy_repository)
+    delete_dummy_command = providers.Factory(DeleteDummyCommand, repository=dummy_repository)
+    get_dummy_query = providers.Factory(GetDummyQuery, repository=dummy_repository)
+    list_dummies_query = providers.Factory(ListDummiesQuery, repository=dummy_repository)

@@ -1,0 +1,66 @@
+from typing import Annotated
+from uuid import UUID
+
+from litestar import Controller, Request, delete, get, patch, post
+from litestar.params import FromPath, JSONBody, QueryParameter
+
+from {{ module_name }}.presentation.api.dependencies import get_container
+from {{ module_name }}.presentation.api.pagination import PageResponse
+from {{ module_name }}.presentation.api.v1.dummy.serializers import (
+    CreateDummyRequest,
+    DummyResponse,
+    UpdateDummyRequest,
+)
+
+
+class DummyController(Controller):
+    path = "/dummies"
+    tags = ("dummies",)
+
+    @post()
+    async def create_dummy(
+        self, request: Request, data: JSONBody[CreateDummyRequest]
+    ) -> DummyResponse:
+        container = get_container(request)
+        command = container.dummy.create_dummy_command()
+        async with container.shared.unit_of_work().begin():
+            result = await command.execute(data.to_input())
+        return DummyResponse.from_output(result)
+
+    @get()
+    async def list_dummies(
+        self,
+        request: Request,
+        limit: Annotated[int, QueryParameter(ge=1, le=200)] = 50,
+        offset: Annotated[int, QueryParameter(ge=0)] = 0,
+    ) -> PageResponse[DummyResponse]:
+        container = get_container(request)
+        query = container.dummy.list_dummies_query()
+        async with container.shared.unit_of_work().begin():
+            page = await query.execute(limit=limit, offset=offset)
+        return PageResponse.from_page(page, DummyResponse.from_output)
+
+    @get("/{dummy_id:uuid}")
+    async def get_dummy(self, request: Request, dummy_id: FromPath[UUID]) -> DummyResponse:
+        container = get_container(request)
+        query = container.dummy.get_dummy_query()
+        async with container.shared.unit_of_work().begin():
+            result = await query.execute(dummy_id)
+        return DummyResponse.from_output(result)
+
+    @patch("/{dummy_id:uuid}")
+    async def update_dummy(
+        self, request: Request, dummy_id: FromPath[UUID], data: JSONBody[UpdateDummyRequest]
+    ) -> DummyResponse:
+        container = get_container(request)
+        command = container.dummy.update_dummy_command()
+        async with container.shared.unit_of_work().begin():
+            result = await command.execute(dummy_id, data.to_input())
+        return DummyResponse.from_output(result)
+
+    @delete("/{dummy_id:uuid}")
+    async def delete_dummy(self, request: Request, dummy_id: FromPath[UUID]) -> None:
+        container = get_container(request)
+        command = container.dummy.delete_dummy_command()
+        async with container.shared.unit_of_work().begin():
+            await command.execute(dummy_id)

@@ -1,0 +1,9 @@
+from {{ module_name }}.contexts.shared.infrastructure.database import Database
+from {{ module_name }}.core.config import Settings
+
+
+async def test_database_ping_and_dispose():
+    database = Database(Settings().database_dsn, "unused")
+    await database.dispose()  # nothing opened yet: a no-op
+    assert await database.ping() is True
+    await database.dispose()

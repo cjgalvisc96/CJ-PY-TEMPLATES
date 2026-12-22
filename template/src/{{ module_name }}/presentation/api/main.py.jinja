@@ -2,8 +2,15 @@
 
 import os
 
+{% if framework == 'flask' -%}
+from opentelemetry.instrumentation.wsgi import OpenTelemetryMiddleware
+{%- else -%}
+from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
+{%- endif %}
+
 from {{ module_name }}.core.config import get_settings
 from {{ module_name }}.core.logging import configure_logging
+from {{ module_name }}.core.telemetry import configure_telemetry
 from {{ module_name }}.presentation.api.app import create_app
 
 _APP_PATH = "{{ module_name }}.presentation.api.main:app"
@@ -12,6 +19,13 @@ settings = get_settings()
 configure_logging(settings.log_level)
 
 app = create_app(settings=settings)
+if configure_telemetry(settings):
+    # One span and one set of HTTP metrics per request.
+{%- if framework == 'flask' %}
+    app.wsgi_app = OpenTelemetryMiddleware(app.wsgi_app)  # type: ignore[method-assign]
+{%- else %}
+    app = OpenTelemetryMiddleware(app)
+{%- endif %}
 
 
 def main() -> None:

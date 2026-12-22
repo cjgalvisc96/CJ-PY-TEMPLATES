@@ -1,7 +1,9 @@
 # Every gate is its own job: they run in parallel in a single stage and report
 # independently, so one failure never hides another. Each job runs the same
-# Taskfile target you run locally. No PostgreSQL needed: the integration tier
-# runs on SQLite.
+# Taskfile target you run locally.
+{%- if db_family == 'sql' %} No {{ db_title }} needed: the integration tier runs on SQLite.
+{%- else %} The tests job gets a {{ db_title }} service.
+{%- endif %}
 
 stages:
   - check
@@ -57,6 +59,21 @@ architecture:
 
 tests:
   stage: check
+{%- if db == 'mongo' %}
+  services:
+    - name: mongo:8
+      alias: db
+  variables:
+    MONGO_INITDB_ROOT_USERNAME: {{ module_name }}
+    MONGO_INITDB_ROOT_PASSWORD: changeme
+    DB_HOST: db
+{%- elif db == 'dynamo' %}
+  services:
+    - name: amazon/dynamodb-local:latest
+      alias: db
+  variables:
+    DYNAMODB_ENDPOINT_URL: http://db:8000
+{%- endif %}
   script:
     - task test:coverage
   coverage: '/Total coverage: (\d+\.\d+)%/'

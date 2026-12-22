@@ -1,6 +1,6 @@
 # Rule: Coding Style
 
-Enforced by `task check:quality` (ruff, pyright, vulture). Style is checked, not optional.
+Enforced by `task check:all` (ruff, pyright, vulture). Style is checked, not optional.
 
 ## Formatting & imports
 
@@ -16,8 +16,8 @@ Enforced by `task check:quality` (ruff, pyright, vulture). Style is checked, not
 ## Naming
 
 - Modules and packages: `snake_case`. Classes: `PascalCase`. Functions/variables: `snake_case`.
-- Use case classes are named for their intent: `CreateItemCommand`, `ListItemsQuery`.
-- Ports/interfaces read as capabilities: `ItemRepository`, `EventPublisher`.
+- Use case classes are named for their intent: `CreateDummyCommand`, `ListDummiesQuery`.
+- Ports/interfaces read as capabilities: `DummyRepository`, `EventPublisher`.
 
 ## Dead code
 
@@ -38,5 +38,5 @@ Enforced by `task check:quality` (ruff, pyright, vulture). Style is checked, not
   case.
 - Keep DTOs (application boundary) and serializers (HTTP boundary) as distinct objects that map
   cleanly, not the same class.
-- Keep `domain/` free of framework concerns; if you reach for SQLAlchemy or Pydantic in `domain/`,
+- Keep `domain` free of framework concerns; if you reach for the database driver or Pydantic in `domain`,
   it belongs in `infrastructure/` or the serializer layer instead.

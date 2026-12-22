@@ -1,12 +1,10 @@
 import pytest
 
-from {{ module_name }}.contexts.shared.domain.exceptions import (
-    AuthenticationError,
+from {{ module_name }}.contexts.shared.domain import (
     ConflictError,
     DomainError,
     DomainValidationError,
     EntityNotFoundError,
-    PermissionDeniedError,
 )
 from {{ module_name }}.presentation.api.errors import to_http_error
 
@@ -14,11 +12,9 @@ from {{ module_name }}.presentation.api.errors import to_http_error
 @pytest.mark.parametrize(
     ("exc", "status"),
     [
-        (EntityNotFoundError("Item", 1), 404),
+        (EntityNotFoundError("Dummy", 1), 404),
         (ConflictError("dup"), 409),
         (DomainValidationError("bad"), 422),
-        (PermissionDeniedError("no"), 403),
-        (AuthenticationError("who"), 401),
         (DomainError("other"), 400),
     ],
 )

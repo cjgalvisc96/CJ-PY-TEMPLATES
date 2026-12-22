@@ -1,74 +1,77 @@
 ---
 name: add-bounded-context
 description: >-
-  Add a new bounded context as a full DDD vertical slice (domain → application → infrastructure →
+  Add a new bounded context as a full vertical slice (domain → application → infrastructure →
   container.py), register it in the root ApplicationContainer, add the import-linter contracts,
   expose it through the {{ framework_title }} API, and write its tests.
 ---
 
 # Skill: Add a Bounded Context
 
-Use this when introducing a new top-level domain (a peer to `items`). A context owns a **full
-vertical slice** and must obey `.claude/rules/architecture.md`. The `items` context is the
+Use this when introducing a new top-level domain (a peer to `dummy`). A context owns a **full
+vertical slice** and must obey `.claude/rules/architecture.md`. The `dummy` context is the
 reference implementation — mirror it.
 
 ## When NOT to use this
 
 If the capability belongs inside an existing context, add a use case instead (`add-use-case`
-skill). A new context is justified only by a genuinely separate domain (YAGNI).
+skill). A new context is justified only by a genuinely separate domain.
 
 ## Steps
 
-### 1. Scaffold the vertical slice
+### 1. Scaffold the slice
 
-Create `src/{{ module_name }}/contexts/<name>/` with `container.py` as a **sibling** to the layers:
+Create `src/{{ module_name }}/contexts/<name>/`, one module per layer:
 
 ```
 contexts/<name>/
-├── domain/
-│   ├── entities/
-│   ├── value_objects/
-│   ├── repositories/        # or ports/ for non-persistence interfaces
-│   └── events/
-├── application/
-│   ├── commands/
-│   ├── queries/
-│   └── dto/
-├── infrastructure/
-│   ├── db/
-│   │   ├── models/          # SQLAlchemy models extending the shared BaseModel
-│   │   └── repositories/    # implement the domain ports
-│   └── mappers/             # entity ↔ ORM model
-└── container.py             # <Name>Container (composition root)
+├── __init__.py
+├── domain.py           # entity, id, events, errors, repository port
+├── application.py      # input/output dataclasses and one class per use case
+├── infrastructure.py   # the {{ db_title }} repository
+└── container.py        # <Name>Container: binds the port to the repository
 ```
 
-### 2. Build inside-out (domain first)
+### 2. Build inside-out
 
-1. **Domain** — pure Python entities, value objects, and **interfaces only** for
-   repositories/ports.
-2. **Application** — use cases take dependencies via constructor injection and depend only on
-   domain interfaces.
-3. **Infrastructure** — SQLAlchemy models on `shared/infrastructure/db/base_model.py` (soft delete,
-   audit, timestamps), repository implementations, mappers.
+1. **`domain.py`** — pure Python: the aggregate, its id, its errors and the repository interface.
+2. **`application.py`** — use cases that depend only on the domain interfaces.
+{%- if db_family == 'sql' %}
+3. **`infrastructure.py`** — a SQLAlchemy model extending the shared `BaseModel`
+   (`contexts/shared/infrastructure/database.py`: id, timestamps, soft delete) and the repository,
+   which works on `current_session()`.
+{%- elif db == 'mongo' %}
+3. **`infrastructure.py`** — the repository, built on `Database.collection(...)`
+   (`contexts/shared/infrastructure/database.py`).
+{%- else %}
+3. **`infrastructure.py`** — the table name and the repository, built on `Database.table(...)`
+   (`contexts/shared/infrastructure/database.py`).
+{%- endif %}
 
-### 3. Schema migration (if the context owns data)
+### 3. Schema
 
-- Register the model in `core/model_registry.py` (tests create the schema from it).
-- `task atlas:new NAME=add_<name>`, write the SQL, then `task atlas:hash`.
+{% if migrations == 'atlas' -%}
+`task atlas:new NAME=add_<name>`, write the SQL for the new table, then `task atlas:hash`.
+{%- elif migrations == 'alembic' -%}
+With the stack up, `task alembic:new NAME="add <name>"` generates the revision from the new model;
+review it before committing.
+{%- elif migrations == 'init' -%}
+Add the table name to `TABLES` in `src/{{ module_name }}/db_init.py`; `task db:init` creates it.
+{%- else -%}
+Nothing to do: MongoDB creates the collection on first write. Create any index the context needs
+where its repository is wired.
+{%- endif %}
 
-### 4. Compose and register the container
+### 4. Register the container
 
-- `contexts/<name>/container.py`: `<Name>Container(containers.DeclarativeContainer)` wiring
-  repositories and use cases as providers.
-- `core/di/container.py`: add it to `ApplicationContainer`:
+`core/container.py`:
 
 ```python
-<name> = providers.Container(<Name>Container, config=config, shared=shared)
+<name> = providers.Container(<Name>Container, shared=shared)
 ```
 
-If the context needs another context's data, declare a read-only port in its
-`application/ports/`, implement the adapter in `core/di/`, and pass it into the container — never
-import the other context's internals.
+If the context needs another context's data, declare a read-only port in its `application.py`,
+implement the adapter next to `core/container.py`, and pass it in — never import the other context.
 
 ### 5. Extend the import-linter contracts (`pyproject.toml`)
 
@@ -80,13 +83,13 @@ import the other context's internals.
 ### 6. Presentation
 
 Add `presentation/api/v1/<name>/{serializers.py,{{ routes_module }}.py}` and register it in
-`presentation/api/app.py`, calling the application use cases only.
+`presentation/api/app.py`.
 
 ### 7. Tests
 
-- `tests/unit/<name>/` — domain + use cases with in-memory fakes (add them to
+- `tests/unit/<name>/` — domain and use cases with in-memory fakes (add them to
   `tests/support/fakes.py`).
-- `tests/integration/` — the repository and the API routes against SQLite.
+- `tests/integration/` — the repository and the API routes.
 
 ## Verify
 

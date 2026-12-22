@@ -12,7 +12,10 @@ task check:all
 
 | Step | Checks |
 |------|--------|
-| `task check:quality` | ruff (lint/format, line length 100), pyright (types), vulture (dead code), and the coverage gate |
+| `task check:linter` | ruff: lint, import order, format (line length 100) |
+| `task check:types` | pyright |
+| `task check:deadcode` | vulture |
+| `task test:coverage` | the test suite and the 95 % coverage gate |
 | `task check:architecture` | `import-linter` contracts: layered dependency direction, context isolation, presentation purity |
 
 ## If it fails

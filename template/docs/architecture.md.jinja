@@ -1,0 +1,59 @@
+# Architecture
+
+The service is a **modular monolith**: one deployable, split into bounded contexts that do
+not reach into each other. Each context has three layers, and dependencies only point inwards.
+
+```mermaid
+flowchart LR
+    P[presentation<br/>{{ framework_title }}] --> A[application<br/>use cases]
+    I[infrastructure<br/>{{ db_title }}] --> A
+    A --> D[domain<br/>entities, ports]
+    I --> D
+```
+
+## Layout
+
+```
+src/{{ module_name }}/
+├── core/                  # settings, logging, telemetry, the root DI container
+├── contexts/
+│   ├── shared/            # shared kernel: base classes, database, event bus
+│   └── dummy/             # example bounded context
+│       ├── domain.py          # entity, id, events, errors, repository port
+│       ├── application.py     # inputs/outputs and one class per use case
+│       ├── infrastructure.py  # the {{ db_title }} repository
+│       └── container.py       # wires the port to its adapter
+└── presentation/api/      # {{ framework_title }} app, routes, request/response models
+```
+
+Each layer of a context starts as **one module**. When a module grows past a few hundred
+lines, turn it into a package of the same name (`domain.py` → `domain/`): import paths and
+the architecture contracts stay the same.
+
+## The rules
+
+| Layer | May import | Must not import |
+|-------|-----------|-----------------|
+| `domain` | the shared domain | frameworks, the database driver, other layers |
+| `application` | `domain` | `infrastructure`, the web framework |
+| `infrastructure` | `domain`, `application` | the web framework |
+| `presentation` | `application` (through the container) | `infrastructure` |
+
+`task check:architecture` enforces them with import-linter (contracts in `pyproject.toml`).
+
+## How a request flows
+
+1. A route validates the request with a Pydantic model and turns it into a use-case input.
+2. It asks the container for the use case and runs it inside a **Unit of Work**.
+3. The use case works on the domain entity and talks to the **repository port**.
+4. The container supplied the {{ db_title }} repository behind that port.
+5. Domain errors are translated to HTTP statuses in one place (`presentation/api/errors.py`).
+
+## Adding code
+
+- **A use case** — add the input/output dataclasses and the class in `application.py`,
+  register it in the context's `container.py`, add the route and its tests.
+- **A bounded context** — copy `contexts/dummy`, rename it, register its container in
+  `core/container.py`, and add its contracts to `pyproject.toml`.
+
+The `.claude/skills/` folder has step-by-step guides for both.

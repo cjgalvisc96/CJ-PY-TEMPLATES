@@ -1,0 +1,94 @@
+"""Dummy persistence on DynamoDB."""
+
+from contextlib import suppress
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from boto3.dynamodb.conditions import Attr
+
+from {{ module_name }}.contexts.dummy.domain import Dummy, DummyId, DummyRepository
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.shared.infrastructure.database import Database, Item
+
+DUMMIES_TABLE = "dummies"
+
+_ACTIVE = Attr("deleted_at").not_exists()
+_EXISTS_AND_ACTIVE = Attr("id").exists() & _ACTIVE
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _to_entity(item: Item) -> Dummy:
+    return Dummy(
+        id=DummyId.from_string(item["id"]), name=item["name"], description=item["description"]
+    )
+
+
+class DynamoDummyRepository(DummyRepository):
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    async def add(self, dummy: Dummy) -> None:
+        now = _now()
+        item = {
+            "id": str(dummy.id),
+            "name": dummy.name,
+            "description": dummy.description,
+            "created_at": now,
+            "updated_at": now,
+        }
+        async with self._database.table(DUMMIES_TABLE) as table:
+            await table.put_item(Item=item)
+
+    async def get(self, dummy_id: DummyId) -> Dummy | None:
+        async with self._database.table(DUMMIES_TABLE) as table:
+            item = (await table.get_item(Key={"id": str(dummy_id)})).get("Item")
+        return _to_entity(item) if item and "deleted_at" not in item else None
+
+    async def _active_items(self) -> list[Item]:
+        # A full scan sorted in memory: fine for an example, not for a large table.
+        # Real listings should query an index and page with LastEvaluatedKey cursors.
+        async with self._database.table(DUMMIES_TABLE) as table:
+            page = await table.scan(FilterExpression=_ACTIVE)
+            items: list[Item] = page["Items"]
+            while key := page.get("LastEvaluatedKey"):
+                page = await table.scan(FilterExpression=_ACTIVE, ExclusiveStartKey=key)
+                items += page["Items"]
+        return sorted(items, key=lambda item: (item["created_at"], item["id"]))
+
+    async def list(self, *, limit: int = 50, offset: int = 0) -> list[Dummy]:
+        return [_to_entity(item) for item in (await self._active_items())[offset : offset + limit]]
+
+    async def count(self) -> int:
+        return len(await self._active_items())
+
+    async def update(self, dummy: Dummy) -> None:
+        async with self._database.table(DUMMIES_TABLE) as table:
+            try:
+                await table.update_item(
+                    Key={"id": str(dummy.id)},
+                    UpdateExpression="SET #name = :name, description = :text, updated_at = :now",
+                    ConditionExpression=_EXISTS_AND_ACTIVE,
+                    ExpressionAttributeNames={"#name": "name"},
+                    ExpressionAttributeValues={
+                        ":name": dummy.name,
+                        ":text": dummy.description,
+                        ":now": _now(),
+                    },
+                )
+            except table.meta.client.exceptions.ConditionalCheckFailedException as error:
+                raise ValueError(f"Dummy not found for update: {dummy.id}") from error
+
+    async def delete(self, dummy_id: DummyId) -> None:
+        async with self._database.table(DUMMIES_TABLE) as table:
+            # A failed condition means missing or already deleted: nothing to do.
+            with suppress(table.meta.client.exceptions.ConditionalCheckFailedException):
+                await table.update_item(
+                    Key={"id": str(dummy_id)},
+                    UpdateExpression="SET deleted_at = :now",
+                    ConditionExpression=_EXISTS_AND_ACTIVE,
+                    ExpressionAttributeValues={":now": _now()},
+                )

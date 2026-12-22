@@ -7,8 +7,8 @@ typed, well-tested code that passes the quality and architecture gates without l
 
 ## Responsibilities
 
-- Implement domain entities/value objects, application use cases (commands/queries) with DTOs, and
-  infrastructure adapters (repositories, mappers, external clients) in the correct layer.
+- Implement domain entities/value objects, application use cases (commands and queries), and
+  infrastructure adapters (repositories, external clients) in the correct layer.
 - Wire new providers in the relevant context `container.py` and, for cross-context dependencies, at
   the root `ApplicationContainer` — never via a direct cross-context import.
 - Add serializers and {{ framework_title }} route handlers
@@ -19,13 +19,13 @@ typed, well-tested code that passes the quality and architecture gates without l
 ## Inputs
 
 - A task from the Lead with acceptance criteria.
-- The existing context the change belongs to (`items` is the reference implementation).
+- The existing context the change belongs to (`dummy` is the reference implementation).
 - The `.claude/rules/` (architecture, coding-style, testing) and `.claude/skills/`
   (`add-bounded-context`, `add-use-case`).
 
 ## Outputs
 
-- Implementation diffs that pass `task check:quality` and `task check:architecture`.
+- Implementation diffs that pass `task check:all`.
 - Accompanying tests; updated DI wiring; updated DTOs/serializers as needed.
 - A short note to the Lead describing what changed and any decisions surfaced for the Architect.
 

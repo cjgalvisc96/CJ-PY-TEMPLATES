@@ -4,7 +4,8 @@
 #
 #   task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar
 #
-# Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  OUTPUT=<parent dir> | DEST=<project dir>
+# Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=<database>
+#           CONTAINER=docker|podman  OWNER=<owner>  OUTPUT=<parent dir> | DEST=<project dir>
 #           DESCRIPTION=<text>  SETUP=false  TEMPLATE=<copier source>
 set -euo pipefail
 
@@ -18,6 +19,9 @@ framework="${FRAMEWORK:-}"
 description="${DESCRIPTION:-}"
 python_version="${PYTHON_VERSION:-}"
 git_repo="${GIT_REPO:-}"
+db="$(printf '%s' "${DB:-}" | tr '[:upper:]' '[:lower:]')"
+container="$(printf '%s' "${CONTAINER:-}" | tr '[:upper:]' '[:lower:]')"
+owner="${OWNER:-}"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -26,13 +30,17 @@ export SETUP="${SETUP:-true}"
 usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
-                       [GIT_REPO=github|gitlab] [OUTPUT=<dir> | DEST=<dir>]
+                       [GIT_REPO=github|gitlab] [DB=postgres|mssql|oracle|mongo|dynamo]
+                       [CONTAINER=docker|podman] [OWNER=<owner>] [OUTPUT=<dir> | DEST=<dir>]
                        [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
   APP             Application name in kebab-case, e.g. my-app (required)
   FRAMEWORK       ${FRAMEWORKS// / | } (required)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
   GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
+  DB              postgres | mssql | oracle | mongo | dynamo (default: postgres)
+  CONTAINER       docker | podman: engine used by the local stack (default: docker)
+  OWNER           Owner/namespace that prefixes the image names (default: local)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
   DEST            Exact project directory instead, e.g. a freshly cloned empty repository
   DESCRIPTION     One-line project description
@@ -57,6 +65,18 @@ esac
 case "$git_repo" in
   ""|github|gitlab) ;;
   *) die "unknown GIT_REPO '$git_repo' (choose one of: github, gitlab)" ;;
+esac
+case "$db" in
+  ""|postgres|mssql|oracle|mongo|dynamo) ;;
+  postgresql) db=postgres ;;
+  mmsql|sqlserver) db=mssql ;;
+  mongodb) db=mongo ;;
+  dynamodb) db=dynamo ;;
+  *) die "unknown DB '$db' (choose one of: postgres, mssql, oracle, mongo, dynamo)" ;;
+esac
+case "$container" in
+  ""|docker|podman) ;;
+  *) die "unknown CONTAINER '$container' (choose one of: docker, podman)" ;;
 esac
 command -v uv >/dev/null 2>&1 \
   || die "uv is required: https://docs.astral.sh/uv/getting-started/installation/"
@@ -89,6 +109,9 @@ answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$description" ] || answers+=(-d "description=$description")
 [ -z "$python_version" ] || answers+=(-d "python_version=$python_version")
 [ -z "$git_repo" ] || answers+=(-d "git_repo=$git_repo")
+[ -z "$db" ] || answers+=(-d "db=$db")
+[ -z "$container" ] || answers+=(-d "container=$container")
+[ -z "$owner" ] || answers+=(-d "owner=$owner")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")

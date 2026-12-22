@@ -1,0 +1,31 @@
+"""OpenTelemetry: traces and metrics exported over OTLP — off unless OBSERVABILITY_ENABLE is set."""
+
+from typing import TYPE_CHECKING
+
+from opentelemetry import metrics, trace
+from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+if TYPE_CHECKING:
+    from {{ module_name }}.core.config import Settings
+
+
+def configure_telemetry(settings: Settings) -> bool:
+    """Install the global tracer and meter providers; return whether telemetry is on."""
+    if not settings.observability_enable:
+        return False
+    endpoint = settings.otel_exporter_otlp_endpoint
+    resource = Resource.create({"service.name": settings.app_name})
+
+    tracer_provider = TracerProvider(resource=resource)
+    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+    trace.set_tracer_provider(tracer_provider)
+
+    reader = PeriodicExportingMetricReader(OTLPMetricExporter(endpoint=endpoint))
+    metrics.set_meter_provider(MeterProvider(resource=resource, metric_readers=[reader]))
+    return True

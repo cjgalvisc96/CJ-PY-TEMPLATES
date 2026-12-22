@@ -1,0 +1,20 @@
+"""ApplicationContainer — the composition root."""
+
+from dependency_injector import containers, providers
+
+from {{ module_name }}.contexts.dummy.container import DummyContainer
+from {{ module_name }}.contexts.shared.container import SharedContainer
+from {{ module_name }}.core.config import Settings, get_settings
+
+
+class ApplicationContainer(containers.DeclarativeContainer):
+    config = providers.Configuration()
+
+    shared = providers.Container(SharedContainer, config=config)
+    dummy = providers.Container(DummyContainer, shared=shared)
+
+
+def build_container(settings: Settings | None = None) -> ApplicationContainer:
+    container = ApplicationContainer()
+    container.config.from_dict((settings or get_settings()).as_provider_dict())
+    return container

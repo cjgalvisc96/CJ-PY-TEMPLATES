@@ -39,5 +39,5 @@ a change.
 ## Conventions enforced
 
 - Delegation respects ownership: layering/contracts → Architect; tests/coverage → Tester;
-  Docker/migrations/CI → DevOps; health/logging/reliability → SRE.
+  containers/database setup/CI → DevOps; health/logging/reliability → SRE.
 - The hard rules are preconditions for "done," not negotiable line items.

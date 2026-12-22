@@ -1,0 +1,48 @@
+import pytest
+
+from {{ module_name }}.contexts.dummy.domain import Dummy
+from {{ module_name }}.contexts.dummy.domain import DummyId
+
+
+async def _add_dummy(container, name="Widget"):
+    dummy = Dummy.create(name=name)
+    async with container.shared.unit_of_work().begin():
+        await container.dummy.dummy_repository().add(dummy)
+    return dummy
+
+
+async def test_add_update_and_soft_delete(container):
+    repo = container.dummy.dummy_repository()
+    uow = container.shared.unit_of_work()
+    dummy = await _add_dummy(container)
+
+    async with uow.begin():
+        loaded = await repo.get(dummy.id)
+        loaded.update_details(name="Gadget")
+        await repo.update(loaded)
+
+    async with uow.begin():
+        assert (await repo.get(dummy.id)).name == "Gadget"
+
+    async with uow.begin():
+        await repo.delete(dummy.id)
+        await repo.delete(dummy.id)  # idempotent
+
+    async with uow.begin():
+        # soft-deleted rows are invisible to the repository
+        assert await repo.get(dummy.id) is None
+        assert await repo.count() == 0
+
+
+async def test_list_count_and_missing(container):
+    repo = container.dummy.dummy_repository()
+    uow = container.shared.unit_of_work()
+    await _add_dummy(container, "A")
+    await _add_dummy(container, "B")
+    async with uow.begin():
+        assert len(await repo.list()) == 2
+        assert len(await repo.list(limit=1)) == 1
+        assert await repo.count() == 2
+        assert await repo.get(DummyId.generate()) is None
+        with pytest.raises(ValueError):
+            await repo.update(Dummy.create(name="ghost"))
