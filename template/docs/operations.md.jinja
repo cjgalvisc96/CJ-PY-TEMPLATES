@@ -87,11 +87,13 @@ flowchart LR
 ```
 
 ```bash
-task {{ container }}:up              # the application stack
-task observability:up       # collector, Tempo, Prometheus, Grafana
 # set OBSERVABILITY_ENABLE=true in .env, then:
-task {{ container }}:up              # recreate the API with the new setting
+task {{ container }}:up              # the API plus collector, Tempo, Prometheus and Grafana
 ```
+
+`task observability:up` starts the stack on its own (for an API running on the host with
+`task run`). If the setting is on but the collector is not running, the API keeps working and
+logs export errors.{% if framework != 'flask' %} `/health` is left out of the traces.{% endif %}
 
 Open Grafana on http://localhost:3000 — the **HTTP overview** dashboard shows request rate,
 error rate and latency; **Explore → Tempo** shows the traces. `task observability:down`

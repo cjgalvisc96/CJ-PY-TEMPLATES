@@ -24,7 +24,8 @@ if configure_telemetry(settings):
 {%- if framework == 'flask' %}
     app.wsgi_app = OpenTelemetryMiddleware(app.wsgi_app)  # type: ignore[method-assign]
 {%- else %}
-    app = OpenTelemetryMiddleware(app)
+    # /health is left out: the container health check would flood the traces.
+    app = OpenTelemetryMiddleware(app, excluded_urls="health")
 {%- endif %}
 
 

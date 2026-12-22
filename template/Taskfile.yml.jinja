@@ -132,6 +132,12 @@ tasks:
     deps: [{{ container }}:_check]
     cmds:
       - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait db app"
+      # With OBSERVABILITY_ENABLE=true the API exports telemetry, so its collector must be up too.
+      - |
+        if [ "$(printf '%s' "$OBSERVABILITY_ENABLE" | tr '[:upper:]' '[:lower:]')" = "true" ]; then
+          {% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml up -d
+          echo "Observability is on → Grafana http://localhost:${HOST_GRAFANA_PORT:-3000}"
+        fi
       - echo "API is up → http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}  (logs — task {{ container }}:logs)"
 
   {{ container }}:down:
@@ -238,7 +244,7 @@ tasks:
     deps: [{{ container }}:_check]
     cmds:
       - "{% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml up -d"
-      - echo "Grafana → http://localhost:3000  (set OBSERVABILITY_ENABLE=true in .env, then task {{ container }}:up)"
+      - echo "Grafana → http://localhost:${HOST_GRAFANA_PORT:-3000}  (with OBSERVABILITY_ENABLE=true, task {{ container }}:up starts this stack too)"
 
   observability:down:
     desc: Stop and remove the observability stack
