@@ -4,7 +4,7 @@
 #
 # The collector needs DD_API_KEY (and DD_SITE for a non-US1 account) from .env.
 # It joins the network of the main stack, so the app container reaches it by name.
-# The app only exports when OBSERVABILITY_ENABLE=true.
+# The app exports unless OBSERVABILITY_ENABLE=false.
 name: {{ app_name }}-observability
 
 services:

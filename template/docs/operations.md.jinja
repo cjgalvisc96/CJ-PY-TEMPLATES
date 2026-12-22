@@ -66,14 +66,14 @@ Everything is configured through environment variables (`.env` locally — see
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | {{ db_title }} connection |
 {%- endif %}
 | `CORS_ALLOW_ORIGINS` | Comma-separated allowed origins |
-| `OBSERVABILITY_ENABLE` | `true` to export {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} (default `false`) |
+| `OBSERVABILITY_ENABLE` | Export {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} (default `true`; `false` turns it off) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to export them (OTLP/gRPC) |
 
 ## Observability
 {% if observability_engine == 'datadog' %}
-Logs are always structured JSON on stdout. Telemetry is **off by default**; with
-`OBSERVABILITY_ENABLE=true` the API exports it over OTLP (OpenTelemetry) and a collector
-forwards it to **Datadog**:
+Logs are always structured JSON on stdout. Telemetry is **on by default**
+(`OBSERVABILITY_ENABLE=false` turns it off): the API exports it over OTLP (OpenTelemetry) and a
+collector forwards it to **Datadog**:
 
 | Signal | In Datadog |
 |---|---|
@@ -93,9 +93,12 @@ flowchart LR
 ```
 
 ```bash
-# in .env: OBSERVABILITY_ENABLE=true, DD_API_KEY=<your key>, DD_SITE=<your site>
+# in .env: DD_API_KEY=<your key>, DD_SITE=<your site>, DD_SIMULATE=false
 task {{ container }}:up              # the collector, then the API
 ```
+
+A new project starts with `DD_SIMULATE=true`, which needs no key and sends to a local fake
+Datadog instead (see below); the settings above switch it to the real one.
 
 The service appears in Datadog as `{{ app_name }}`, in the environment named by `OWNER`.
 `task observability:up` starts the collector on its own (for an API running on the host with
@@ -106,7 +109,7 @@ The API also serves `GET /metrics` in the Prometheus text format; it is always o
 
 ### Testing without a Datadog account
 
-Set `DD_SIMULATE=true` (next to `OBSERVABILITY_ENABLE=true`) in `.env` and the collector sends
+With `DD_SIMULATE=true` in `.env` (the default of a new project) the collector sends
 to a local **fake Datadog intake** instead — Datadog's own test double, which accepts and
 records every request. No API key is needed.
 
@@ -133,8 +136,8 @@ The application code is not tied to Datadog: it only speaks OTLP. This project w
 with `OBSERVABILITY_ENGINE=datadog`; `grafana` generates a local Tempo, Prometheus{{ ', Loki' if observability == 'complete' }}
 and Grafana stack with dashboards instead.
 {% else %}{% if observability == 'complete' %}
-Logs are always structured JSON on stdout. Telemetry is **off by default**; with
-`OBSERVABILITY_ENABLE=true` the API exports all three signals over OTLP:
+Logs are always structured JSON on stdout. Telemetry is **on by default**
+(`OBSERVABILITY_ENABLE=false` turns it off): the API exports all three signals over OTLP:
 
 | Signal | What you get |
 |---|---|
@@ -160,7 +163,6 @@ flowchart LR
 ```
 
 ```bash
-# set OBSERVABILITY_ENABLE=true in .env, then:
 task {{ container }}:up              # collector, Tempo, Loki, Prometheus and Grafana, then the API
 ```
 
@@ -206,9 +208,9 @@ stack and its data.
     metrics are broken down by method and status code, not by route.
 {%- endif %}
 {% else %}
-Logs are always structured JSON on stdout. Traces and metrics are **off by default**; with
-`OBSERVABILITY_ENABLE=true` every HTTP request produces a span and HTTP metrics, exported
-over OTLP.
+Logs are always structured JSON on stdout. Traces and metrics are **on by default**
+(`OBSERVABILITY_ENABLE=false` turns them off): every HTTP request produces a span and HTTP
+metrics, exported over OTLP.
 
 A local stack is included in `observability/`:
 
@@ -222,7 +224,6 @@ flowchart LR
 ```
 
 ```bash
-# set OBSERVABILITY_ENABLE=true in .env, then:
 task {{ container }}:up              # collector, Tempo, Prometheus and Grafana, then the API
 ```
 

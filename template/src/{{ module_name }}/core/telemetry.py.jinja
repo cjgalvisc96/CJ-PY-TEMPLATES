@@ -1,9 +1,9 @@
 {%- set complete = observability == 'complete' -%}
 {%- set pooled = db_family == 'sql' and framework != 'flask' -%}
 {%- if complete %}
-"""OpenTelemetry: traces, metrics and logs over OTLP — off unless OBSERVABILITY_ENABLE is set."""
+"""OpenTelemetry: traces, metrics and logs over OTLP — on unless OBSERVABILITY_ENABLE=false."""
 {%- else %}
-"""OpenTelemetry: traces and metrics exported over OTLP — off unless OBSERVABILITY_ENABLE is set."""
+"""OpenTelemetry: traces and metrics exported over OTLP — on unless OBSERVABILITY_ENABLE=false."""
 {%- endif %}
 
 {% if complete -%}

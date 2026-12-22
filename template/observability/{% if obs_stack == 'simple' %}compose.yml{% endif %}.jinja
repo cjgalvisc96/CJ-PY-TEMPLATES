@@ -6,7 +6,7 @@
 #   grafana (http://localhost:3000) shows both.
 #
 # It joins the network of the main stack, so the app container reaches the
-# collector by name. The app only exports when OBSERVABILITY_ENABLE=true.
+# collector by name. The app exports unless OBSERVABILITY_ENABLE=false.
 name: {{ app_name }}-observability
 
 services:

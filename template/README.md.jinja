@@ -66,8 +66,10 @@ observability/             # {{ 'OpenTelemetry Collector forwarding to Datadog' 
 architecture and its rules, development workflow, and operations (containers, database,
 configuration, observability).
 
-Observability is off by default; set `OBSERVABILITY_ENABLE=true` and run
-`task {{ container }}:up` to get {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} in {{ 'Datadog (set `DD_API_KEY` first, or `DD_SIMULATE=true` to test locally without an account)' if observability_engine == 'datadog' else 'Grafana' }}.
+Observability is on by default: `task {{ container }}:up` also starts the stack that receives {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }}
+{%- if observability_engine == 'datadog' %} — a local simulated Datadog until you set `DD_API_KEY` and `DD_SIMULATE=false`
+{%- else %} and shows them in Grafana
+{%- endif %}. `OBSERVABILITY_ENABLE=false` turns it off.
 {%- if framework == 'flask' %}
 
 ## Flask and async

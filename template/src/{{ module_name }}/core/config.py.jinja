@@ -46,8 +46,8 @@ class Settings(BaseSettings):
 {%- endif %}
 {%- endif %}
 
-    # Tracing and metrics are exported over OTLP only when enabled.
-    observability_enable: bool = False
+    # Telemetry is exported over OTLP; set OBSERVABILITY_ENABLE=false to turn it off.
+    observability_enable: bool = True
     otel_exporter_otlp_endpoint: str = "http://localhost:4317"
 
 {% if db != 'dynamo' %}

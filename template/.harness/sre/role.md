@@ -15,7 +15,7 @@ posture that keeps the service healthy and debuggable in production.
   startup/shutdown behavior (the engine is disposed on shutdown).
 - Define SLOs and alerting on the golden signals once the service is deployed; own runbooks and
   incident reviews.
-- Own telemetry: traces and metrics are exported over OTLP when `OBSERVABILITY_ENABLE=true`
+- Own telemetry: traces and metrics are exported over OTLP unless `OBSERVABILITY_ENABLE=false`
   (`core/telemetry.py`, wired in `presentation/api/main.py`); the local stack lives in
   `observability/`. Add instrumentation at those edges — never in domain or application code.
 

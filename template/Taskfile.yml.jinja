@@ -138,7 +138,7 @@ tasks:
     desc: "Build and start the local stack: {{ db_title }} and the API (hot reload)"
     deps: [{{ container }}:_check]
     cmds:
-      # With OBSERVABILITY_ENABLE=true the API exports telemetry, so its collector starts
+      # Unless OBSERVABILITY_ENABLE=false the API exports telemetry, so its collector starts
       # before it (the database goes first only to create the network they share).
       - |
         if [ "$(printf '%s' "$OBSERVABILITY_ENABLE" | tr '[:upper:]' '[:lower:]')" = "true" ]; then
@@ -279,7 +279,7 @@ tasks:
     cmds:
       - |
         stats=$(curl -fs "http://localhost:${HOST_FAKEINTAKE_PORT:-8090}/fakeintake/routestats") || {
-          echo "The simulated Datadog is not running. In .env set OBSERVABILITY_ENABLE=true and DD_SIMULATE=true, then run — task {{ container }}:up"
+          echo "The simulated Datadog is not running. In .env keep OBSERVABILITY_ENABLE=true and DD_SIMULATE=true, then run — task {{ container }}:up"
           exit 1
         }
         missing=0

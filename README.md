@@ -84,7 +84,7 @@ With `DB=mongo` or `DB=dynamo`, run `task test:db` before the tests: the integra
 the local database. PostgreSQL projects test on SQLite and need nothing running.
 
 Every project also gets PostgreSQL migrations through Atlas (`task atlas:diff` generates them from
-the SQLAlchemy models), an observability stack (`simple` or `complete`) that is off until `OBSERVABILITY_ENABLE=true`, and
+the SQLAlchemy models), an observability stack (`simple` or `complete`) that is on by default (`OBSERVABILITY_ENABLE=false` turns it off), and
 its own `README.md` and `docs/` describing layout, API and conventions.
 
 ## What a generated project looks like
