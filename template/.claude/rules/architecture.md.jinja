@@ -19,9 +19,12 @@ domain ← application ← infrastructure   (imports point inward, never reverse
 
 ## Keep it simple
 
-- Each layer of a context is **one module** (`domain.py`, `application.py`, `infrastructure.py`).
-  Split a module into a package of the same name only when it grows past a few hundred lines;
-  import paths and contracts do not change.
+- Each layer is a folder with **one file per kind of thing**: `domain/{entities,events,exceptions,
+  repositories}.py`, `application/{dto,commands,queries}.py`, `infrastructure/repositories.py`.
+  No folder or file per class, and no re-exporting `__init__.py`: import from the module that
+  defines the name. Split a file by aggregate only when it grows past a few hundred lines.
+- Aggregate ids are `<prefix>-<uuid>` strings (`DummyId.prefix = "dummy"`), built on the shared
+  `EntityId`.
 - Do not add a layer, base class, port or setting until something needs it.
 
 ## Only `container.py` crosses layers
@@ -33,9 +36,14 @@ binds each port to its adapter.
 
 - Bounded contexts must **not** import each other. `shared` is the only common kernel, and it
   never imports a bounded context.
-- When a context needs another one's data, it declares a **read-only port** in its own
-  `application` module; an adapter wired in `core/container.py` satisfies it.
-- Reference another context's aggregate by its **id value object**, never by its entity.
+- Contexts communicate **only through contracts** in `contexts/shared/contracts/<context>.py`:
+  frozen dataclass **messages** and one `Protocol` **service** per context — the equivalent of a
+  `.proto` file. Contracts contain no logic and import no layer.
+- The owning context implements its contract (`application/service.py`) and exposes it in its
+  container. A consumer takes the contract type in its constructor; `core/container.py` passes
+  the provider's implementation in.
+- Messages carry ids and plain values — never an entity, a database model or a DTO of another
+  context.
 
 ## Presentation purity
 

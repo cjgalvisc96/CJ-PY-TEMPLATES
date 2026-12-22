@@ -9,15 +9,17 @@ description: >-
 # Skill: Add a Use Case
 
 Use this to add behaviour to an **existing** context. A use case lives in the context's
-`application.py`, depends only on its `domain.py`, and is exposed through the API. Follow
+`application/`, depends only on its `domain/`, and is exposed through the API. Follow
 `.claude/rules/architecture.md` and `.claude/rules/coding-style.md`. The `dummy` context is the
 reference.
 
 ## Command or query?
 
-- **Command** — a **write**: it changes state (e.g. `CreateDummyCommand`).
-- **Query** — a **read**: it returns data and changes nothing (e.g. `ListDummiesQuery`). A list
-  query returns a `Page[T]` (`contexts/shared/application.py`); the route serializes it with
+- **Command** (`application/commands.py`) — a **write**: it changes state (e.g.
+  `CreateDummyCommand`).
+- **Query** (`application/queries.py`) — a **read**: it returns data and changes nothing (e.g.
+  `ListDummiesQuery`). A list query returns a `Page[T]`
+  (`contexts/shared/application/pagination.py`); the route serializes it with
   `PageResponse[T].from_page(...)`.
 
 ## Steps
@@ -25,12 +27,13 @@ reference.
 ### 1. Domain first, if the rules change
 
 If the use case changes state the aggregate should own, add the behaviour (and its invariants) to
-the entity in `domain.py`, raising a domain exception defined there. If it needs new persistence,
-add the method to the repository port and implement it in `infrastructure.py`.
+the entity in `domain/entities.py`, raising an exception from `domain/exceptions.py`. If it needs
+new persistence, add the method to the port in `domain/repositories.py` and implement it in
+`infrastructure/repositories.py`.
 
-### 2. Write the use case in `application.py`
+### 2. Write the use case
 
-Add the input/output dataclasses it needs, then one class with a single `execute`, its ports
+Add the input/output dataclasses it needs to `application/dto.py`, then one class with a single `execute`, its ports
 injected through the constructor, and no database or web-framework concerns:
 
 ```python
@@ -38,7 +41,7 @@ class ArchiveDummyCommand:
     def __init__(self, repository: DummyRepository) -> None:
         self._repository = repository
 
-    async def execute(self, dummy_id: UUID) -> DummyOutput: ...
+    async def execute(self, dummy_id: str) -> DummyOutput: ...
 ```
 
 ### 3. Wire it

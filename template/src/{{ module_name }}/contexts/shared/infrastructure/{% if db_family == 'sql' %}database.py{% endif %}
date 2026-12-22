@@ -1,12 +1,12 @@
 """SQLAlchemy persistence: declarative base, engine and Unit of Work."""
 
-import uuid
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
-from sqlalchemy import DateTime, Uuid, func, select
+from sqlalchemy import DateTime, String, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.pool import NullPool
@@ -20,16 +20,24 @@ class Base(DeclarativeBase):
 
 
 class BaseModel(Base):
-    """Abstract base carrying the columns every table has (id, timestamps, soft delete)."""
+    """Abstract base carrying the columns every table has (id, timestamps, soft delete).
+
+    The id is ``<model>-<uuid>`` (``DummyModel`` → ``dummy-3f2a9c1e-…``) and is generated
+    when a model is created without one.
+    """
 
     __abstract__ = True
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+    def __init__(self, **values: Any) -> None:
+        values.setdefault("id", f"{type(self).__name__.removesuffix('Model').lower()}-{uuid4()}")
+        super().__init__(**values)
 
 
 class Database:

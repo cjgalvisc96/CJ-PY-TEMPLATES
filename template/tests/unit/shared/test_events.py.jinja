@@ -1,4 +1,5 @@
-from {{ module_name }}.contexts.shared.domain import AggregateRoot, DomainEvent
+from {{ module_name }}.contexts.shared.domain.entities import AggregateRoot
+from {{ module_name }}.contexts.shared.domain.events import DomainEvent
 from {{ module_name }}.contexts.shared.infrastructure.event_bus import InMemoryEventPublisher
 
 

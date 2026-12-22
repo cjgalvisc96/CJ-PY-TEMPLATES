@@ -17,18 +17,24 @@ flowchart LR
 src/{{ module_name }}/
 ├── core/                  # settings, logging, telemetry, the root DI container
 ├── contexts/
-│   ├── shared/            # shared kernel: base classes, database, event bus
+│   ├── shared/            # shared kernel: base classes, contracts/, database, event bus
 │   └── dummy/             # example bounded context
-│       ├── domain.py          # entity, id, events, errors, repository port
-│       ├── application.py     # inputs/outputs and one class per use case
-│       ├── infrastructure.py  # the {{ db_title }} repository
-│       └── container.py       # wires the port to its adapter
+│       ├── domain/            # entities.py, events.py, exceptions.py, repositories.py (ports)
+│       ├── application/       # dto.py, commands.py, queries.py — one class per use case
+│       ├── infrastructure/    # the {{ db_title }} repositories
+│       └── container.py       # binds each port to its adapter
 └── presentation/api/      # {{ framework_title }} app, routes, request/response models
 ```
 
-Each layer of a context starts as **one module**. When a module grows past a few hundred
-lines, turn it into a package of the same name (`domain.py` → `domain/`): import paths and
-the architecture contracts stay the same.
+Each layer is a **folder** with one file per kind of thing (`entities.py`, `commands.py`…),
+not one file or folder per class. When a file grows past a few hundred lines, split it by
+aggregate (`entities.py` → `entities/order.py`, `entities/invoice.py`).
+
+## Identifiers
+
+Every aggregate id has the form `<prefix>-<uuid>`, for example `dummy-3f2a9c1e-…`. The prefix
+is set on the id class (`DummyId.prefix`), so an id says what it identifies and the id of one
+aggregate is rejected where another is expected. A malformed id is answered with `422`.
 
 ## The rules
 
@@ -41,6 +47,27 @@ the architecture contracts stay the same.
 
 `task check:architecture` enforces them with import-linter (contracts in `pyproject.toml`).
 
+## Contracts between contexts
+
+Bounded contexts never import each other. What one context offers to the others is declared
+as a **contract** in `contexts/shared/contracts/` — the equivalent of a `.proto` file:
+
+```python
+# contexts/shared/contracts/dummy.py
+@dataclass(frozen=True, slots=True)
+class DummySummary:            # message
+    id: str
+    name: str
+
+class DummyService(Protocol):  # service
+    async def get_dummy(self, dummy_id: str) -> DummySummary | None: ...
+```
+
+The owning context implements it (`dummy/application/service.py`); a consumer depends on the
+contract type only and receives the implementation from `core/container.py`. Messages carry
+ids and plain values, so a context can change its entities and tables without breaking
+anyone, and moving a context to its own service later means replacing one implementation.
+
 ## How a request flows
 
 1. A route validates the request with a Pydantic model and turns it into a use-case input.
@@ -51,8 +78,9 @@ the architecture contracts stay the same.
 
 ## Adding code
 
-- **A use case** — add the input/output dataclasses and the class in `application.py`,
-  register it in the context's `container.py`, add the route and its tests.
+- **A use case** — add its input/output to `application/dto.py` and the class to
+  `application/commands.py` or `queries.py`, register it in the context's `container.py`, add
+  the route and its tests.
 - **A bounded context** — copy `contexts/dummy`, rename it, register its container in
   `core/container.py`, and add its contracts to `pyproject.toml`.
 

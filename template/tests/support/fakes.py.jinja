@@ -5,13 +5,11 @@ Unit tests for the application layer use these — no DB, no web framework.
 
 from typing import TYPE_CHECKING
 
-from {{ module_name }}.contexts.dummy.domain import DummyRepository
+from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
-    from {{ module_name }}.contexts.dummy.domain import Dummy, DummyId
-    from {{ module_name }}.contexts.shared.domain import DomainEvent
+    from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
+    from {{ module_name }}.contexts.shared.domain.events import DomainEvent
 
 
 class FakeEventPublisher:
@@ -24,7 +22,7 @@ class FakeEventPublisher:
 
 class FakeDummyRepository(DummyRepository):
     def __init__(self) -> None:
-        self._store: dict[UUID, Dummy] = {}
+        self._store: dict[str, Dummy] = {}
 
     async def add(self, dummy: Dummy) -> None:
         self._store[dummy.id.value] = dummy

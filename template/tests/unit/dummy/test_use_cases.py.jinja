@@ -1,19 +1,15 @@
-from uuid import uuid4
-
 import pytest
 
 from tests.support.fakes import FakeEventPublisher, FakeDummyRepository
-from {{ module_name }}.contexts.dummy.application import (
-    CreateDummyCommand,
-    DeleteDummyCommand,
-    UpdateDummyCommand,
-)
-from {{ module_name }}.contexts.dummy.application import CreateDummyInput, UpdateDummyInput
-from {{ module_name }}.contexts.dummy.application import GetDummyQuery, ListDummiesQuery
-from {{ module_name }}.contexts.shared.domain import (
-    DomainValidationError,
-    EntityNotFoundError,
-)
+from {{ module_name }}.contexts.dummy.application.commands import CreateDummyCommand, DeleteDummyCommand, UpdateDummyCommand
+from {{ module_name }}.contexts.dummy.application.dto import CreateDummyInput, UpdateDummyInput
+from {{ module_name }}.contexts.dummy.application.service import DummyContractService
+from {{ module_name }}.contexts.shared.contracts.dummy import DummySummary
+from {{ module_name }}.contexts.dummy.application.queries import GetDummyQuery, ListDummiesQuery
+from {{ module_name }}.contexts.dummy.domain.entities import DummyId
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainValidationError, EntityNotFoundError
+
+MISSING = str(DummyId.generate())
 
 
 @pytest.fixture
@@ -51,7 +47,7 @@ async def test_update_dummy(create, repo):
 
 async def test_update_missing_dummy_raises(repo):
     with pytest.raises(EntityNotFoundError):
-        await UpdateDummyCommand(repo).execute(uuid4(), UpdateDummyInput(name="x"))
+        await UpdateDummyCommand(repo).execute(MISSING, UpdateDummyInput(name="x"))
 
 
 async def test_delete_dummy(create, repo):
@@ -62,7 +58,7 @@ async def test_delete_dummy(create, repo):
 
 async def test_delete_missing_dummy_raises(repo):
     with pytest.raises(EntityNotFoundError):
-        await DeleteDummyCommand(repo).execute(uuid4())
+        await DeleteDummyCommand(repo).execute(MISSING)
 
 
 async def test_get_and_list_dummies(create, repo):
@@ -76,4 +72,16 @@ async def test_get_and_list_dummies(create, repo):
 
 async def test_get_missing_dummy_raises(repo):
     with pytest.raises(EntityNotFoundError):
-        await GetDummyQuery(repo).execute(uuid4())
+        await GetDummyQuery(repo).execute(MISSING)
+
+
+async def test_malformed_id_is_rejected(repo):
+    with pytest.raises(DomainValidationError):
+        await GetDummyQuery(repo).execute("not-an-id")
+
+
+async def test_contract_service_exposes_only_the_public_view(create, repo):
+    out = await create.execute(CreateDummyInput("Widget", "internal detail"))
+    service = DummyContractService(repo)
+    assert await service.get_dummy(out.id) == DummySummary(id=out.id, name="Widget")
+    assert await service.get_dummy(MISSING) is None

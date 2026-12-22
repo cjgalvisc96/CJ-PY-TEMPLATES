@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Awaitable, Callable
 
-from {{ module_name }}.contexts.shared.domain import DomainEvent
+from {{ module_name }}.contexts.shared.domain.events import DomainEvent
 
 logger = logging.getLogger("{{ module_name }}.events")
 

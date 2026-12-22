@@ -1,0 +1,11 @@
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainValidationError, EntityNotFoundError
+
+
+class DummyNotFoundError(EntityNotFoundError):
+    def __init__(self, identifier: object) -> None:
+        super().__init__("Dummy", identifier)
+
+
+class EmptyDummyNameError(DomainValidationError):
+    def __init__(self) -> None:
+        super().__init__("Dummy name must not be empty")

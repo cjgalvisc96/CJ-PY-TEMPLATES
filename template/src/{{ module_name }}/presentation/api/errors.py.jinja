@@ -1,11 +1,6 @@
 """Maps domain exceptions to HTTP status codes — framework-agnostic."""
 
-from {{ module_name }}.contexts.shared.domain import (
-    ConflictError,
-    DomainError,
-    DomainValidationError,
-    EntityNotFoundError,
-)
+from {{ module_name }}.contexts.shared.domain.exceptions import ConflictError, DomainError, DomainValidationError, EntityNotFoundError
 
 _STATUS_MAP: dict[type[DomainError], int] = {
     EntityNotFoundError: 404,

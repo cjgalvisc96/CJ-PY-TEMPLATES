@@ -1,0 +1,44 @@
+"""Dummy aggregate — pure Python: no ORM, no framework."""
+
+from dataclasses import dataclass
+
+from {{ module_name }}.contexts.dummy.domain.events import DummyCreated
+from {{ module_name }}.contexts.dummy.domain.exceptions import EmptyDummyNameError
+from {{ module_name }}.contexts.shared.domain.entities import AggregateRoot, EntityId
+
+
+class DummyId(EntityId):
+    """Identity of a Dummy aggregate: ``dummy-<uuid>``."""
+
+    prefix = "dummy"
+
+
+@dataclass(eq=False)
+class Dummy(AggregateRoot):
+    """Aggregate root: a named thing with an optional description."""
+
+    id: DummyId
+    name: str
+    description: str = ""
+
+    def __post_init__(self) -> None:
+        super().__init__()
+        self.name = self._clean_name(self.name)
+
+    @staticmethod
+    def _clean_name(name: str) -> str:
+        if not name.strip():
+            raise EmptyDummyNameError()
+        return name.strip()
+
+    @classmethod
+    def create(cls, *, name: str, description: str = "") -> Dummy:
+        dummy = cls(id=DummyId.generate(), name=name, description=description)
+        dummy.record_event(DummyCreated(dummy_id=dummy.id.value, dummy_name=dummy.name))
+        return dummy
+
+    def update_details(self, *, name: str | None = None, description: str | None = None) -> None:
+        if name is not None:
+            self.name = self._clean_name(name)
+        if description is not None:
+            self.description = description

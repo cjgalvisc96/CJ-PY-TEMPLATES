@@ -1,0 +1,16 @@
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.dummy.domain.entities import DummyId
+from {{ module_name }}.contexts.dummy.domain.exceptions import DummyNotFoundError
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.dummy.domain.entities import Dummy
+    from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
+
+
+async def get_dummy_or_raise(repository: DummyRepository, dummy_id: str) -> Dummy:
+    """Load a dummy by its id, or raise the domain's not-found error."""
+    dummy = await repository.get(DummyId(dummy_id))
+    if dummy is None:
+        raise DummyNotFoundError(dummy_id)
+    return dummy

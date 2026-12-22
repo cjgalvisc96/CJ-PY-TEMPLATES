@@ -72,12 +72,13 @@ def test_list_dummies_is_paginated(client):
 
 
 def test_domain_errors_become_http_errors(client):
-    missing = f"{DUMMIES}/{uuid4()}"
+    missing = f"{DUMMIES}/dummy-{uuid4()}"
     not_found = client.get(missing)
     assert not_found.status_code == 404
     assert not_found.json()["error"] == "DummyNotFoundError"
     assert client.patch(missing, json={"name": "x"}).status_code == 404
     assert client.delete(missing).status_code == 404
+    assert (client.get(f"{DUMMIES}/not-an-id")).status_code == 422
     # passes schema validation (non-empty) but violates the domain invariant
     blank = client.post(DUMMIES, json={"name": "   "})
     assert blank.status_code == 422

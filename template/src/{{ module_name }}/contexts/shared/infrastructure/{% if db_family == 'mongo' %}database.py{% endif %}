@@ -27,7 +27,7 @@ class Database:
         # own loop, so a fresh client is opened whenever the loop changes.
         loop = asyncio.get_running_loop()
         if self._client is None or self._loop is not loop:
-            self._client = AsyncMongoClient(self._dsn, uuidRepresentation="standard")
+            self._client = AsyncMongoClient(self._dsn)
             self._loop = loop
         return self._client
 

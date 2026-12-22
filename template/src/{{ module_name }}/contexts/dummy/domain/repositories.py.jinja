@@ -1,0 +1,28 @@
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
+
+
+class DummyRepository(ABC):
+    """Port: persistence of Dummy aggregates. Deleted dummies are invisible to every method."""
+
+    @abstractmethod
+    async def add(self, dummy: Dummy) -> None: ...
+
+    @abstractmethod
+    async def get(self, dummy_id: DummyId) -> Dummy | None: ...
+
+    @abstractmethod
+    async def list(self, *, limit: int = 50, offset: int = 0) -> list[Dummy]: ...
+
+    @abstractmethod
+    async def count(self) -> int: ...
+
+    @abstractmethod
+    async def update(self, dummy: Dummy) -> None: ...
+
+    @abstractmethod
+    async def delete(self, dummy_id: DummyId) -> None:
+        """Soft-delete; deleting a missing or already deleted dummy does nothing."""

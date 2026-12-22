@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 
 from boto3.dynamodb.conditions import Attr
 
-from {{ module_name }}.contexts.dummy.domain import Dummy, DummyId, DummyRepository
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
+from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
 
 if TYPE_CHECKING:
     from {{ module_name }}.contexts.shared.infrastructure.database import Database, Item
@@ -23,7 +24,7 @@ def _now() -> str:
 
 def _to_entity(item: Item) -> Dummy:
     return Dummy(
-        id=DummyId.from_string(item["id"]), name=item["name"], description=item["description"]
+        id=DummyId(item["id"]), name=item["name"], description=item["description"]
     )
 
 

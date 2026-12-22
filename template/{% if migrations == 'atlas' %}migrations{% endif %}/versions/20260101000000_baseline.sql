@@ -3,7 +3,7 @@
 -- BaseModel in contexts/shared/infrastructure/database.py.
 
 CREATE TABLE "dummies" (
-    "id"          uuid PRIMARY KEY,
+    "id"          varchar(64) PRIMARY KEY,
     "name"        varchar(200) NOT NULL,
     "description" text         NOT NULL,
     "created_at"  timestamptz  NOT NULL DEFAULT now(),

@@ -2,26 +2,30 @@ from uuid import uuid4
 
 import pytest
 
-from {{ module_name }}.contexts.shared.domain import DomainValidationError
-from {{ module_name }}.contexts.shared.domain import EntityId
+from {{ module_name }}.contexts.dummy.domain.entities import DummyId
+from {{ module_name }}.contexts.shared.domain.entities import EntityId
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainValidationError
+
+UUID = "3f2a9c1e-5b7d-4e8a-9c0b-1d2e3f4a5b6c"
 
 
-class TestEntityId:
-    def test_generate_is_unique(self):
-        assert EntityId.generate() != EntityId.generate()
+def test_generate_is_unique_and_prefixed():
+    first, second = DummyId.generate(), DummyId.generate()
+    assert first != second
+    assert str(first).startswith("dummy-")
+    assert DummyId(str(first)) == first
+    assert EntityId.generate().value.startswith("entity-")
 
-    def test_from_string_roundtrip(self):
-        u = uuid4()
-        assert EntityId.from_string(str(u)).value == u
 
-    def test_from_string_invalid(self):
-        with pytest.raises(DomainValidationError):
-            EntityId.from_string("not-a-uuid")
+@pytest.mark.parametrize(
+    "raw",
+    ["", "not-an-id", UUID, f"other-{UUID}", "dummy-", "dummy-123", f"dummy-{UUID.replace('-', '')}"],
+)
+def test_malformed_ids_are_rejected(raw):
+    with pytest.raises(DomainValidationError):
+        DummyId(raw)
 
-    def test_requires_uuid(self):
-        with pytest.raises(DomainValidationError):
-            EntityId("nope")  # type: ignore[arg-type]
 
-    def test_str(self):
-        eid = EntityId.generate()
-        assert str(eid) == str(eid.value)
+def test_requires_a_string():
+    with pytest.raises(DomainValidationError):
+        DummyId(uuid4())  # type: ignore[arg-type]

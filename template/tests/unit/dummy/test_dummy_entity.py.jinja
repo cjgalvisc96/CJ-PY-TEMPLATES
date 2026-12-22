@@ -1,7 +1,7 @@
 import pytest
 
-from {{ module_name }}.contexts.dummy.domain import Dummy
-from {{ module_name }}.contexts.dummy.domain import EmptyDummyNameError
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy
+from {{ module_name }}.contexts.dummy.domain.exceptions import EmptyDummyNameError
 
 
 def test_create_strips_name_and_records_event():

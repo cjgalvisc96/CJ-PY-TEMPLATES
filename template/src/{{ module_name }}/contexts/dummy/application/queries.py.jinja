@@ -1,0 +1,32 @@
+"""Read use cases: one class per query, each with a single ``execute``."""
+
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.dummy.application.dto import DummyOutput
+from {{ module_name }}.contexts.dummy.application.lookup import get_dummy_or_raise
+from {{ module_name }}.contexts.shared.application.pagination import Page
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
+
+
+class GetDummyQuery:
+    def __init__(self, repository: DummyRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, dummy_id: str) -> DummyOutput:
+        return DummyOutput.from_entity(await get_dummy_or_raise(self._repository, dummy_id))
+
+
+class ListDummiesQuery:
+    def __init__(self, repository: DummyRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, *, limit: int = 50, offset: int = 0) -> Page[DummyOutput]:
+        dummies = await self._repository.list(limit=limit, offset=offset)
+        return Page(
+            items=[DummyOutput.from_entity(dummy) for dummy in dummies],
+            total=await self._repository.count(),
+            limit=limit,
+            offset=offset,
+        )

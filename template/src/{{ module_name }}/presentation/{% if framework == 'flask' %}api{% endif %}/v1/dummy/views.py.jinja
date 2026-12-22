@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from flask import Blueprint, current_app, request
 
 from {{ module_name }}.core.container import ApplicationContainer
@@ -43,8 +41,8 @@ async def list_dummies() -> JsonBody:
     return _json(PageResponse.from_page(page, DummyResponse.from_output))
 
 
-@blueprint.get("/<uuid:dummy_id>")
-async def get_dummy(dummy_id: UUID) -> JsonBody:
+@blueprint.get("/<dummy_id>")
+async def get_dummy(dummy_id: str) -> JsonBody:
     container = _container()
     query = container.dummy.get_dummy_query()
     async with container.shared.unit_of_work().begin():
@@ -52,8 +50,8 @@ async def get_dummy(dummy_id: UUID) -> JsonBody:
     return _json(DummyResponse.from_output(result))
 
 
-@blueprint.patch("/<uuid:dummy_id>")
-async def update_dummy(dummy_id: UUID) -> JsonBody:
+@blueprint.patch("/<dummy_id>")
+async def update_dummy(dummy_id: str) -> JsonBody:
     payload = UpdateDummyRequest.model_validate(request.get_json(silent=True) or {})
     container = _container()
     command = container.dummy.update_dummy_command()
@@ -62,8 +60,8 @@ async def update_dummy(dummy_id: UUID) -> JsonBody:
     return _json(DummyResponse.from_output(result))
 
 
-@blueprint.delete("/<uuid:dummy_id>")
-async def delete_dummy(dummy_id: UUID) -> tuple[str, int]:
+@blueprint.delete("/<dummy_id>")
+async def delete_dummy(dummy_id: str) -> tuple[str, int]:
     container = _container()
     command = container.dummy.delete_dummy_command()
     async with container.shared.unit_of_work().begin():

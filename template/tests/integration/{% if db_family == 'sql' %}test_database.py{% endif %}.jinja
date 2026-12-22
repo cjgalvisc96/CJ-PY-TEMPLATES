@@ -1,6 +1,7 @@
 import pytest
 
-from {{ module_name }}.contexts.dummy.domain import Dummy
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
+from {{ module_name }}.contexts.dummy.infrastructure.models import DummyModel
 from {{ module_name }}.contexts.shared.infrastructure.database import Database, current_session
 from {{ module_name }}.core.config import Settings
 
@@ -31,3 +32,9 @@ async def test_unit_of_work_rolls_back_on_error(container):
             _ = 1 / 0
     async with uow.begin():
         assert await repository.count() == 0
+
+
+def test_models_get_a_prefixed_id_by_default():
+    model = DummyModel(name="Widget")
+    assert DummyId(model.id).value == model.id  # a valid dummy-<uuid>
+    assert DummyModel(id="dummy-x", name="Widget").id == "dummy-x"

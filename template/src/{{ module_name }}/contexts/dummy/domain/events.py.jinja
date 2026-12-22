@@ -1,0 +1,9 @@
+from dataclasses import dataclass
+
+from {{ module_name }}.contexts.shared.domain.events import DomainEvent
+
+
+@dataclass(frozen=True, kw_only=True)
+class DummyCreated(DomainEvent):
+    dummy_id: str
+    dummy_name: str

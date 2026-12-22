@@ -2,14 +2,10 @@
 
 from dependency_injector import containers, providers
 
-from {{ module_name }}.contexts.dummy.application import (
-    CreateDummyCommand,
-    DeleteDummyCommand,
-    GetDummyQuery,
-    ListDummiesQuery,
-    UpdateDummyCommand,
-)
-from {{ module_name }}.contexts.dummy.infrastructure import {{ repository_class }}
+from {{ module_name }}.contexts.dummy.application.commands import CreateDummyCommand, DeleteDummyCommand, UpdateDummyCommand
+from {{ module_name }}.contexts.dummy.application.queries import GetDummyQuery, ListDummiesQuery
+from {{ module_name }}.contexts.dummy.application.service import DummyContractService
+from {{ module_name }}.contexts.dummy.infrastructure.repositories import {{ repository_class }}
 
 
 class DummyContainer(containers.DeclarativeContainer):
@@ -28,3 +24,6 @@ class DummyContainer(containers.DeclarativeContainer):
     delete_dummy_command = providers.Factory(DeleteDummyCommand, repository=dummy_repository)
     get_dummy_query = providers.Factory(GetDummyQuery, repository=dummy_repository)
     list_dummies_query = providers.Factory(ListDummiesQuery, repository=dummy_repository)
+
+    # What other contexts receive: the contract, never this context's internals.
+    dummy_service = providers.Factory(DummyContractService, repository=dummy_repository)

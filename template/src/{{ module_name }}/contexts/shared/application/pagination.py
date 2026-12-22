@@ -1,4 +1,4 @@
-"""Shared application building blocks."""
+"""Pagination of listings."""
 
 from dataclasses import dataclass
 

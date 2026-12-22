@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, Query, status
 
 from {{ module_name }}.core.container import ApplicationContainer
@@ -39,7 +37,7 @@ async def list_dummies(
 
 @router.get("/{dummy_id}", response_model=DummyResponse)
 async def get_dummy(
-    dummy_id: UUID,
+    dummy_id: str,
     container: ApplicationContainer = Depends(get_container),
 ) -> DummyResponse:
     query = container.dummy.get_dummy_query()
@@ -50,7 +48,7 @@ async def get_dummy(
 
 @router.patch("/{dummy_id}", response_model=DummyResponse)
 async def update_dummy(
-    dummy_id: UUID,
+    dummy_id: str,
     payload: UpdateDummyRequest,
     container: ApplicationContainer = Depends(get_container),
 ) -> DummyResponse:
@@ -62,7 +60,7 @@ async def update_dummy(
 
 @router.delete("/{dummy_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_dummy(
-    dummy_id: UUID,
+    dummy_id: str,
     container: ApplicationContainer = Depends(get_container),
 ) -> None:
     command = container.dummy.delete_dummy_command()

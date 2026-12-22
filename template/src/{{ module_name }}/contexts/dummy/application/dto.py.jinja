@@ -1,0 +1,30 @@
+"""Inputs and outputs of the dummy use cases — the application boundary."""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.dummy.domain.entities import Dummy
+
+
+@dataclass(frozen=True, slots=True)
+class CreateDummyInput:
+    name: str
+    description: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateDummyInput:
+    name: str | None = None
+    description: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DummyOutput:
+    id: str
+    name: str
+    description: str
+
+    @classmethod
+    def from_entity(cls, dummy: Dummy) -> DummyOutput:
+        return cls(id=dummy.id.value, name=dummy.name, description=dummy.description)

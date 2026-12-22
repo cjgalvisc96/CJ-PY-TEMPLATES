@@ -21,30 +21,41 @@ skill). A new context is justified only by a genuinely separate domain.
 
 ### 1. Scaffold the slice
 
-Create `src/{{ module_name }}/contexts/<name>/`, one module per layer:
+Create `src/{{ module_name }}/contexts/<name>/`, one folder per layer and one file per kind of
+thing (every folder has an empty `__init__.py`):
 
 ```
 contexts/<name>/
-├── __init__.py
-├── domain.py           # entity, id, events, errors, repository port
-├── application.py      # input/output dataclasses and one class per use case
-├── infrastructure.py   # the {{ db_title }} repository
-└── container.py        # <Name>Container: binds the port to the repository
+├── domain/
+│   ├── entities.py       # the aggregate and its id (<Name>Id.prefix = "<name>")
+│   ├── events.py
+│   ├── exceptions.py
+│   └── repositories.py   # the repository port
+├── application/
+│   ├── dto.py            # use-case inputs and outputs
+│   ├── commands.py       # one class per write use case
+│   └── queries.py        # one class per read use case
+├── infrastructure/
+{%- if db_family == 'sql' %}
+│   ├── models.py         # SQLAlchemy models
+{%- endif %}
+│   └── repositories.py   # the {{ db_title }} repository
+└── container.py          # <Name>Container: binds the port to the repository
 ```
 
 ### 2. Build inside-out
 
-1. **`domain.py`** — pure Python: the aggregate, its id, its errors and the repository interface.
-2. **`application.py`** — use cases that depend only on the domain interfaces.
+1. **`domain/`** — pure Python: the aggregate, its id, its errors and the repository interface.
+2. **`application/`** — use cases that depend only on the domain interfaces.
 {%- if db_family == 'sql' %}
-3. **`infrastructure.py`** — a SQLAlchemy model extending the shared `BaseModel`
-   (`contexts/shared/infrastructure/database.py`: id, timestamps, soft delete) and the repository,
-   which works on `current_session()`.
+3. **`infrastructure/`** — a SQLAlchemy model extending the shared `BaseModel`
+   (`contexts/shared/infrastructure/database.py`: prefixed id, timestamps, soft delete) and the
+   repository, which works on `current_session()`.
 {%- elif db == 'mongo' %}
-3. **`infrastructure.py`** — the repository, built on `Database.collection(...)`
+3. **`infrastructure/`** — the repository, built on `Database.collection(...)`
    (`contexts/shared/infrastructure/database.py`).
 {%- else %}
-3. **`infrastructure.py`** — the table name and the repository, built on `Database.table(...)`
+3. **`infrastructure/`** — the table name and the repository, built on `Database.table(...)`
    (`contexts/shared/infrastructure/database.py`).
 {%- endif %}
 
@@ -68,8 +79,20 @@ where its repository is wired.
 <name> = providers.Container(<Name>Container, shared=shared)
 ```
 
-If the context needs another context's data, declare a read-only port in its `application.py`,
-implement the adapter next to `core/container.py`, and pass it in — never import the other context.
+### 4b. Contracts with other contexts
+
+Contexts never import each other; they talk through `contexts/shared/contracts/`.
+
+- **To offer something to other contexts**: write `contexts/shared/contracts/<name>.py` (frozen
+  dataclass messages + a `<Name>Service` Protocol), implement it in
+  `contexts/<name>/application/service.py`, and expose it as a provider in the container. Mirror
+  `contracts/dummy.py` and `dummy/application/service.py`.
+- **To use another context**: take its contract type in the use case's constructor and pass the
+  implementation in from `core/container.py`:
+
+```python
+<name> = providers.Container(<Name>Container, shared=shared, dummy_service=dummy.dummy_service)
+```
 
 ### 5. Extend the import-linter contracts (`pyproject.toml`)
 

@@ -1,6 +1,4 @@
 from typing import Annotated
-from uuid import UUID
-
 from litestar import Controller, Request, delete, get, patch, post
 from litestar.params import FromPath, JSONBody, QueryParameter
 
@@ -40,17 +38,17 @@ class DummyController(Controller):
             page = await query.execute(limit=limit, offset=offset)
         return PageResponse.from_page(page, DummyResponse.from_output)
 
-    @get("/{dummy_id:uuid}")
-    async def get_dummy(self, request: Request, dummy_id: FromPath[UUID]) -> DummyResponse:
+    @get("/{dummy_id:str}")
+    async def get_dummy(self, request: Request, dummy_id: FromPath[str]) -> DummyResponse:
         container = get_container(request)
         query = container.dummy.get_dummy_query()
         async with container.shared.unit_of_work().begin():
             result = await query.execute(dummy_id)
         return DummyResponse.from_output(result)
 
-    @patch("/{dummy_id:uuid}")
+    @patch("/{dummy_id:str}")
     async def update_dummy(
-        self, request: Request, dummy_id: FromPath[UUID], data: JSONBody[UpdateDummyRequest]
+        self, request: Request, dummy_id: FromPath[str], data: JSONBody[UpdateDummyRequest]
     ) -> DummyResponse:
         container = get_container(request)
         command = container.dummy.update_dummy_command()
@@ -58,8 +56,8 @@ class DummyController(Controller):
             result = await command.execute(dummy_id, data.to_input())
         return DummyResponse.from_output(result)
 
-    @delete("/{dummy_id:uuid}")
-    async def delete_dummy(self, request: Request, dummy_id: FromPath[UUID]) -> None:
+    @delete("/{dummy_id:str}")
+    async def delete_dummy(self, request: Request, dummy_id: FromPath[str]) -> None:
         container = get_container(request)
         command = container.dummy.delete_dummy_command()
         async with container.shared.unit_of_work().begin():

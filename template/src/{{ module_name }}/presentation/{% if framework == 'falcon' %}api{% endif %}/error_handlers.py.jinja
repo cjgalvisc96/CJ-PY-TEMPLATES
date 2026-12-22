@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from {{ module_name }}.contexts.shared.domain import DomainError
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
 from {{ module_name }}.presentation.api.errors import to_http_error
 
 if TYPE_CHECKING:

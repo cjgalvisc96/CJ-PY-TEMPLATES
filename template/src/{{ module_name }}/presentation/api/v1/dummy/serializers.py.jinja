@@ -1,12 +1,6 @@
-from uuid import UUID
-
 from pydantic import BaseModel, Field
 
-from {{ module_name }}.contexts.dummy.application import (
-    CreateDummyInput,
-    DummyOutput,
-    UpdateDummyInput,
-)
+from {{ module_name }}.contexts.dummy.application.dto import CreateDummyInput, DummyOutput, UpdateDummyInput
 
 
 class CreateDummyRequest(BaseModel):
@@ -26,7 +20,7 @@ class UpdateDummyRequest(BaseModel):
 
 
 class DummyResponse(BaseModel):
-    id: UUID
+    id: str
     name: str
     description: str
 

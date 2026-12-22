@@ -59,9 +59,10 @@ tasks:
       - "{% raw %}{{.PY}}{% endraw %} vulture"
 
   check:architecture:
-    desc: Enforce the layer and bounded-context boundaries with import-linter
+    desc: Enforce the layer boundaries (import-linter) and that contexts only talk through contracts
     cmds:
       - "{% raw %}{{.PY}}{% endraw %} lint-imports"
+      - "{% raw %}{{.PY}}{% endraw %} pytest tests/architecture -q -n0 -p no:randomly"
 
   check:all:
     desc: Run every gate — lint, types, dead code, tests + coverage, architecture

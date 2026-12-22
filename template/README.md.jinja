@@ -48,12 +48,12 @@ once your own domain exists.
 src/{{ module_name }}/
 ├── core/                  # settings, logging, telemetry, the root DI container
 ├── contexts/
-│   ├── shared/            # shared kernel: base classes, database, event bus
+│   ├── shared/            # shared kernel: base classes, contracts/ between contexts, database
 │   └── dummy/             # example bounded context
-│       ├── domain.py          # entity, id, events, errors, repository port (pure Python)
-│       ├── application.py     # one class per use case
-│       ├── infrastructure.py  # the {{ db_title }} repository
-│       └── container.py       # binds the port to its adapter
+│       ├── domain/            # entities.py, events.py, exceptions.py, repositories.py (ports)
+│       ├── application/       # dto.py, commands.py, queries.py — one class per use case
+│       ├── infrastructure/    # the {{ db_title }} repositories
+│       └── container.py       # binds each port to its adapter
 └── presentation/api/      # {{ framework_title }}: the only place the web framework is imported
 tests/                     # unit (fakes) · integration (database + real HTTP) · architecture
 docs/                      # the documentation site (task docs:serve)

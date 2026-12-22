@@ -67,5 +67,5 @@ def create_app(
     app.add_route("/health", _HealthResource(container))
     app.add_route("/", _RootResource(settings))
     app.add_route("/api/v1/dummies", DummyCollectionResource(container))
-    app.add_route("/api/v1/dummies/{dummy_id:uuid}", DummyResource(container))
+    app.add_route("/api/v1/dummies/{dummy_id}", DummyResource(container))
     return app

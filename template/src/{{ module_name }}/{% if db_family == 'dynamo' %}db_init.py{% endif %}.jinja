@@ -6,7 +6,7 @@ Runs once before the API starts (``{{ app_name }}-db-init``), never inside the A
 import asyncio
 import logging
 
-from {{ module_name }}.contexts.dummy.infrastructure import DUMMIES_TABLE
+from {{ module_name }}.contexts.dummy.infrastructure.repositories import DUMMIES_TABLE
 from {{ module_name }}.core.container import build_container
 from {{ module_name }}.core.logging import configure_logging
 

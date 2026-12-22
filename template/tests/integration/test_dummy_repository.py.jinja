@@ -1,7 +1,7 @@
 import pytest
 
-from {{ module_name }}.contexts.dummy.domain import Dummy
-from {{ module_name }}.contexts.dummy.domain import DummyId
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy
+from {{ module_name }}.contexts.dummy.domain.entities import DummyId
 
 
 async def _add_dummy(container, name="Widget"):
@@ -46,3 +46,11 @@ async def test_list_count_and_missing(container):
         assert await repo.get(DummyId.generate()) is None
         with pytest.raises(ValueError):
             await repo.update(Dummy.create(name="ghost"))
+
+
+async def test_contract_service_is_wired(container):
+    dummy = await _add_dummy(container)
+    async with container.shared.unit_of_work().begin():
+        summary = await container.dummy.dummy_service().get_dummy(str(dummy.id))
+    assert summary is not None
+    assert summary.name == "Widget"

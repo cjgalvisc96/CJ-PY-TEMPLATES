@@ -1,0 +1,49 @@
+"""Write use cases: one class per command, each with a single ``execute``."""
+
+import logging
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.dummy.application.dto import CreateDummyInput, DummyOutput, UpdateDummyInput
+from {{ module_name }}.contexts.dummy.application.lookup import get_dummy_or_raise
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
+    from {{ module_name }}.contexts.shared.domain.events import EventPublisher
+
+logger = logging.getLogger(__name__)
+
+
+class CreateDummyCommand:
+    def __init__(self, repository: DummyRepository, publisher: EventPublisher) -> None:
+        self._repository = repository
+        self._publisher = publisher
+
+    async def execute(self, data: CreateDummyInput) -> DummyOutput:
+        dummy = Dummy.create(name=data.name, description=data.description)
+        await self._repository.add(dummy)
+        await self._publisher.publish_all(dummy.pull_events())
+        logger.info("dummy.created", extra={"dummy_id": str(dummy.id)})
+        return DummyOutput.from_entity(dummy)
+
+
+class UpdateDummyCommand:
+    def __init__(self, repository: DummyRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, dummy_id: str, data: UpdateDummyInput) -> DummyOutput:
+        dummy = await get_dummy_or_raise(self._repository, dummy_id)
+        dummy.update_details(name=data.name, description=data.description)
+        await self._repository.update(dummy)
+        logger.info("dummy.updated", extra={"dummy_id": str(dummy_id)})
+        return DummyOutput.from_entity(dummy)
+
+
+class DeleteDummyCommand:
+    def __init__(self, repository: DummyRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, dummy_id: str) -> None:
+        dummy = await get_dummy_or_raise(self._repository, dummy_id)
+        await self._repository.delete(dummy.id)
+        logger.info("dummy.deleted", extra={"dummy_id": str(dummy_id)})

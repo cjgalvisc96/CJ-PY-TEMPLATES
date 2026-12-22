@@ -42,7 +42,7 @@ models, so a model change becomes a reviewed SQL migration.
 {%- elif migrations == 'init' -%}
 DynamoDB has no schema migrations: tables are created by `{{ app_name }}-db-init`
 (`task db:init`), which only adds the missing ones. Each context names its tables in its
-`infrastructure.py`; list them in `src/{{ module_name }}/db_init.py`.
+`infrastructure/repositories.py`; list them in `src/{{ module_name }}/db_init.py`.
 
 Locally the service talks to DynamoDB Local (`DYNAMODB_ENDPOINT_URL`). On AWS, leave that
 variable empty and grant the task role access to the tables.

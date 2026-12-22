@@ -3,7 +3,8 @@
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from {{ module_name }}.contexts.dummy.domain import Dummy, DummyId, DummyRepository
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
+from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
 
 if TYPE_CHECKING:
     from pymongo.asynchronous.collection import AsyncCollection

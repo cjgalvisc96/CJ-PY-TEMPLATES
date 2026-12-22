@@ -154,8 +154,10 @@ containers = ["{{ module_name }}.contexts.dummy"]
 exhaustive = false
 
 # --- Bounded-context isolation ---
+# Contexts talk to each other only through the contracts in
+# `contexts/shared/contracts/` (messages + a service Protocol, like a .proto).
 # Once a second context exists, add an "independence" contract listing every
-# context so they cannot import each other's internals:
+# context so they cannot import each other:
 #
 # [[tool.importlinter.contracts]]
 # name = "Bounded contexts are independent"
@@ -164,10 +166,11 @@ exhaustive = false
 
 # --- Domain purity: no framework leakage into domain layers ---
 [[tool.importlinter.contracts]]
-name = "Domain layers are framework-free"
+name = "Domain layers and contracts are framework-free"
 type = "forbidden"
 source_modules = [
     "{{ module_name }}.contexts.shared.domain",
+    "{{ module_name }}.contexts.shared.contracts",
     "{{ module_name }}.contexts.dummy.domain",
 ]
 forbidden_modules = [
@@ -182,6 +185,19 @@ forbidden_modules = [
     "aioboto3",
     "boto3",
 {%- endif %}
+]
+
+# --- Contracts are plain data and interfaces: they depend on nothing else ---
+[[tool.importlinter.contracts]]
+name = "Contracts import no layer"
+type = "forbidden"
+source_modules = ["{{ module_name }}.contexts.shared.contracts"]
+forbidden_modules = [
+    "{{ module_name }}.contexts.shared.domain",
+    "{{ module_name }}.contexts.shared.application",
+    "{{ module_name }}.contexts.shared.infrastructure",
+    "{{ module_name }}.core",
+    "{{ module_name }}.presentation",
 ]
 
 # --- Shared kernel direction: contexts depend on shared, never the reverse ---

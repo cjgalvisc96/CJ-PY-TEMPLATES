@@ -1,0 +1,18 @@
+"""The dummy context's side of its contract (``contexts/shared/contracts/dummy.py``)."""
+
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.dummy.domain.entities import DummyId
+from {{ module_name }}.contexts.shared.contracts.dummy import DummyService, DummySummary
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
+
+
+class DummyContractService(DummyService):
+    def __init__(self, repository: DummyRepository) -> None:
+        self._repository = repository
+
+    async def get_dummy(self, dummy_id: str) -> DummySummary | None:
+        dummy = await self._repository.get(DummyId(dummy_id))
+        return DummySummary(id=str(dummy.id), name=dummy.name) if dummy else None
