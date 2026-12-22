@@ -94,12 +94,12 @@ container:
 
 owner:
   type: str
-  help: Owner (team, organisation or registry namespace) that prefixes the image names
+  help: Environment the generated .env describes (OWNER)
+  choices:
+    Local: local
+    Development: dev
+    Production: prod
   default: local
-  validator: >-
-    {% if not (owner | regex_search('^[a-z0-9]+([._-][a-z0-9]+)*$')) %}
-    Use lowercase letters and digits, optionally separated by '.', '_' or '-' (e.g. platform-team).
-    {% endif %}
 
 python_version:
   type: str

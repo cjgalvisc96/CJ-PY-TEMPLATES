@@ -5,7 +5,7 @@
 #   task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar
 #
 # Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=<database>
-#           CONTAINER=docker|podman  OWNER=<owner>  OUTPUT=<parent dir> | DEST=<project dir>
+#           CONTAINER=docker|podman  OWNER=local|dev|prod  OUTPUT=<parent dir> | DEST=<project dir>
 #           DESCRIPTION=<text>  SETUP=false  TEMPLATE=<copier source>
 set -euo pipefail
 
@@ -21,7 +21,7 @@ python_version="${PYTHON_VERSION:-}"
 git_repo="${GIT_REPO:-}"
 db="$(printf '%s' "${DB:-}" | tr '[:upper:]' '[:lower:]')"
 container="$(printf '%s' "${CONTAINER:-}" | tr '[:upper:]' '[:lower:]')"
-owner="${OWNER:-}"
+owner="$(printf '%s' "${OWNER:-}" | tr '[:upper:]' '[:lower:]')"
 db_name="${DB_NAME:-}"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
@@ -32,7 +32,7 @@ usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
                        [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>]
-                       [CONTAINER=docker|podman] [OWNER=<owner>] [OUTPUT=<dir> | DEST=<dir>]
+                       [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OUTPUT=<dir> | DEST=<dir>]
                        [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
   APP             Application name in kebab-case, e.g. my-app (required)
@@ -42,7 +42,7 @@ Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version
   DB              postgres | mongo | dynamo (default: postgres)
   DB_NAME         Database name (default: APP with underscores; unused by dynamo)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
-  OWNER           Owner/namespace that prefixes the image names (default: local)
+  OWNER           local | dev | prod: the environment (default: local)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
   DEST            Exact project directory instead, e.g. a freshly cloned empty repository
   DESCRIPTION     One-line project description
@@ -74,6 +74,10 @@ case "$db" in
   mongodb) db=mongo ;;
   dynamodb) db=dynamo ;;
   *) die "unknown DB '$db' (choose one of: postgres, mongo, dynamo)" ;;
+esac
+case "$owner" in
+  ""|local|dev|prod) ;;
+  *) die "unknown OWNER '$owner' (choose one of: local, dev, prod)" ;;
 esac
 case "$container" in
   ""|docker|podman) ;;

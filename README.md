@@ -18,7 +18,7 @@ There are two ways to use it: the **skill** (from any machine, no clone needed) 
 | `DB` | `postgres`, `mongo` or `dynamo` | `postgres` |
 | `DB_NAME` | Database name (not used by DynamoDB) | `APP` with underscores |
 | `CONTAINER` | `docker` or `podman` — engine used by the local stack | `docker` |
-| `OWNER` | Owner (team or registry namespace) that prefixes the image names | `local` |
+| `OWNER` | Environment: `local`, `dev` or `prod` | `local` |
 | `DESCRIPTION` | One-line project description | — |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init`, first commit) | — |
 
@@ -53,7 +53,7 @@ Needs [uv](https://docs.astral.sh/uv/), git and [Task](https://taskfile.dev/).
 ```bash
 task create-app APP=my-app FRAMEWORK=fastapi
 task create-app APP=my-app FRAMEWORK=flask PYTHON_VERSION=3.14 GIT_REPO=gitlab
-task create-app APP=my-app FRAMEWORK=falcon DB=mongo CONTAINER=podman OWNER=platform-team
+task create-app APP=my-app FRAMEWORK=falcon DB=mongo CONTAINER=podman OWNER=dev
 task create-app APP=my-app FRAMEWORK=litestar DEST=~/code/my-app
 ```
 

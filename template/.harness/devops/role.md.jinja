@@ -50,4 +50,4 @@ Own the delivery path: the container image, the local stack, schema migrations, 
 {%- else %}
 - The CI tests job runs against a {{ db_title }} service container.
 {%- endif %}
-- Images are named `OWNER/{{ app_name }}`; `OWNER` comes from `.env`.
+- `OWNER` in `.env` names the environment (`local`, `dev`, `prod`); every deployment sets it.

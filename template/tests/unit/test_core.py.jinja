@@ -1,5 +1,8 @@
 import logging
 
+import pytest
+from pydantic import ValidationError
+
 from {{ module_name }}.core.config import Settings, get_settings
 from {{ module_name }}.core.container import build_container
 from {{ module_name }}.core.logging import configure_logging
@@ -50,3 +53,9 @@ def test_get_settings_is_cached_and_feeds_the_container():
     assert get_settings() is settings
     container = build_container()
     assert container.config.app_name() == settings.app_name
+
+
+def test_owner_names_the_environment():
+    assert Settings(owner="prod").owner == "prod"
+    with pytest.raises(ValidationError):
+        Settings(owner="staging")  # type: ignore[arg-type]

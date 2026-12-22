@@ -24,7 +24,7 @@ tasks:
       DB              postgres | mongo | dynamo (default: postgres)
       DB_NAME         database name (default: APP with underscores; unused by dynamo)
       CONTAINER       docker | podman: engine used by the local stack (default: docker)
-      OWNER           owner/namespace that prefixes the image names (default: local)
+      OWNER           local | dev | prod: the environment (default: local)
       OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
       DEST            exact project directory instead, e.g. a freshly cloned empty repository
       DESCRIPTION     one-line project description

@@ -24,8 +24,6 @@
 | `task {{ container }}:smoke` | Check `/health` and a create/list round-trip |
 | `task {{ container }}:prune` | Remove the project's containers, images and volumes |
 
-The images are named `OWNER/{{ app_name }}`; `OWNER` comes from `.env`.
-
 ## Database
 
 {% if migrations == 'atlas' -%}
@@ -60,7 +58,7 @@ Everything is configured through environment variables (`.env` locally — see
 
 | Variable | Purpose |
 |----------|---------|
-| `OWNER` | Owner/namespace that prefixes the image names |
+| `OWNER` | The environment: `local`, `dev` or `prod` — attached to traces and metrics |
 | `LOG_LEVEL` | Log level of the JSON logs |
 {%- if db == 'dynamo' %}
 | `AWS_REGION`, `DYNAMODB_ENDPOINT_URL`, `DYNAMODB_TABLE_PREFIX` | DynamoDB connection |

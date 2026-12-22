@@ -5,7 +5,7 @@ description: >-
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
   template, e.g. `/create-app APP=my-app FRAMEWORK=fastapi`.
-argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=<owner>] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -27,7 +27,7 @@ Arguments: `$ARGUMENTS`
 | `DB` | `postgres`, `mongo` or `dynamo`. Default: `postgres`. |
 | `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. Not used by DynamoDB. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
-| `OWNER` | Owner (team or registry namespace) that prefixes the image names. Default: `local`. |
+| `OWNER` | Environment: `local`, `dev` or `prod`. Default: `local`. |
 | `DEST` | Project directory. Default: see step 2. |
 | `DESCRIPTION` | One-line project description. |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init` and the first commit). |

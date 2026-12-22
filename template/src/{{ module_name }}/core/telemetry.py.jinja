@@ -20,7 +20,9 @@ def configure_telemetry(settings: Settings) -> bool:
     if not settings.observability_enable:
         return False
     endpoint = settings.otel_exporter_otlp_endpoint
-    resource = Resource.create({"service.name": settings.app_name})
+    resource = Resource.create(
+        {"service.name": settings.app_name, "deployment.environment": settings.owner}
+    )
 
     tracer_provider = TracerProvider(resource=resource)
     tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))

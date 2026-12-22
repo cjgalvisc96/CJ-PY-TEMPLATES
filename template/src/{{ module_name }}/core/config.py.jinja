@@ -1,7 +1,7 @@
 """Application settings, read from the environment (and ``.env``)."""
 
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 {%- if db != 'dynamo' %}
 from urllib.parse import quote_plus
 {%- endif %}
@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    owner: Literal["local", "dev", "prod"] = "local"  # the environment
     app_name: str = "{{ app_name }}"
     debug: bool = False
     log_level: str = "INFO"

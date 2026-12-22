@@ -11,7 +11,7 @@ x-app: &app
     context: .
     dockerfile: {{ container_file }}
     target: dev
-  image: ${OWNER:-local}/{{ app_name }}:dev
+  image: local/{{ app_name }}:dev
   env_file: .env
   environment:
     DYNAMODB_ENDPOINT_URL: http://db:8000
@@ -28,7 +28,7 @@ services:
       context: .
       dockerfile: {{ container_file }}
       target: dev
-    image: ${OWNER:-local}/{{ app_name }}:dev
+    image: local/{{ app_name }}:dev
     env_file: .env
     environment:
       DB_HOST: db
