@@ -5,7 +5,7 @@ description: >-
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
   template, e.g. `/create-app APP=my-app FRAMEWORK=fastapi`.
-argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [CONTAINER=docker|podman] [OWNER=<owner>] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [CONTAINER=docker|podman] [OWNER=<owner>] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -25,6 +25,7 @@ Arguments: `$ARGUMENTS`
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
 | `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `github`. |
 | `DB` | `postgres`, `mongo` or `dynamo`. Default: `postgres`. |
+| `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. Not used by DynamoDB. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
 | `OWNER` | Owner (team or registry namespace) that prefixes the image names. Default: `local`. |
 | `DEST` | Project directory. Default: see step 2. |
@@ -70,7 +71,8 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
 - Add `-d git_repo=<GIT_REPO>` when one was given. `github` (the default) generates
   `.github/workflows/ci.yml`; `gitlab` generates `.gitlab-ci.yml` instead. If the destination is
   a clone whose `origin` remote is on GitLab and no `GIT_REPO` was given, suggest `gitlab`.
-- Add `-d db=<DB>`, `-d container=<CONTAINER>` and `-d owner=<OWNER>` when given (lowercase).
+- Add `-d db=<DB>`, `-d db_name=<DB_NAME>`, `-d container=<CONTAINER>` and `-d owner=<OWNER>` when
+  given (lowercase).
   Only `postgres`, `mongo` and `dynamo` exist: for any other database, say so and stop.
 - Add `-d description="<DESCRIPTION>"` when one was given.
 - Prefix the command with `SETUP=false ` when the user asked for files only.

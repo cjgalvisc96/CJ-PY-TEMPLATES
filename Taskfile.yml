@@ -22,6 +22,7 @@ tasks:
       PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
       GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
       DB              postgres | mongo | dynamo (default: postgres)
+      DB_NAME         database name (default: APP with underscores; unused by dynamo)
       CONTAINER       docker | podman: engine used by the local stack (default: docker)
       OWNER           owner/namespace that prefixes the image names (default: local)
       OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
@@ -36,6 +37,7 @@ tasks:
       PYTHON_VERSION: "{{.PYTHON_VERSION}}"
       GIT_REPO: "{{.GIT_REPO}}"
       DB: "{{.DB}}"
+      DB_NAME: "{{.DB_NAME}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
       OUTPUT: "{{.OUTPUT}}"
@@ -53,6 +55,7 @@ tasks:
       PYTHON_VERSION: "{{.PYTHON_VERSION}}"
       GIT_REPO: "{{.GIT_REPO}}"
       DB: "{{.DB}}"
+      DB_NAME: "{{.DB_NAME}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
     cmds:

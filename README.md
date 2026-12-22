@@ -16,6 +16,7 @@ There are two ways to use it: the **skill** (from any machine, no clone needed) 
 | `PYTHON_VERSION` | `3.14` or newer, as `3.x` or `3.x.y` | `3.15.0` |
 | `GIT_REPO` | `github` or `gitlab` — which CI pipeline is generated | `github` |
 | `DB` | `postgres`, `mongo` or `dynamo` | `postgres` |
+| `DB_NAME` | Database name (not used by DynamoDB) | `APP` with underscores |
 | `CONTAINER` | `docker` or `podman` — engine used by the local stack | `docker` |
 | `OWNER` | Owner (team or registry namespace) that prefixes the image names | `local` |
 | `DESCRIPTION` | One-line project description | — |

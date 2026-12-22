@@ -75,6 +75,15 @@ db:
     Amazon DynamoDB: dynamo
   default: postgres
 
+db_name:
+  type: str
+  help: Database name (not used by DynamoDB)
+  default: "{{ module_name }}"
+  validator: >-
+    {% if not (db_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    Use lowercase letters, digits and underscores, starting with a letter (e.g. billing).
+    {% endif %}
+
 container:
   type: str
   help: Container engine used by the local stack

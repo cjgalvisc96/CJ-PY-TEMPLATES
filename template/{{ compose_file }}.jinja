@@ -65,7 +65,7 @@ services:
 {%- if db == 'postgres' %}
     image: docker.io/library/postgres:17-alpine
     environment:
-      POSTGRES_DB: ${DB_NAME:-{{ module_name }}}
+      POSTGRES_DB: ${DB_NAME:-{{ db_name }}}
       POSTGRES_USER: ${DB_USER:-{{ module_name }}}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
     ports:
@@ -111,7 +111,7 @@ services:
     container_name: {{ app_name }}-atlas
     command: >-
       migrate apply
-      --url postgres://${DB_USER:-{{ module_name }}}:${DB_PASSWORD:-changeme}@db:5432/${DB_NAME:-{{ module_name }}}?sslmode=disable
+      --url postgres://${DB_USER:-{{ module_name }}}:${DB_PASSWORD:-changeme}@db:5432/${DB_NAME:-{{ db_name }}}?sslmode=disable
       --dir file://versions
     working_dir: /migrations
     volumes:

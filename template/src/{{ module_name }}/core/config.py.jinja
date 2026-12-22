@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 {%- else %}
     db_host: str = "localhost"
     db_port: int = {{ db_port }}
-    db_name: str = "{{ module_name }}"
+    db_name: str = "{{ db_name }}"
     db_user: str = "{{ module_name }}"
     db_password: str = "changeme"
 {%- endif %}

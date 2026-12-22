@@ -22,6 +22,7 @@ git_repo="${GIT_REPO:-}"
 db="$(printf '%s' "${DB:-}" | tr '[:upper:]' '[:lower:]')"
 container="$(printf '%s' "${CONTAINER:-}" | tr '[:upper:]' '[:lower:]')"
 owner="${OWNER:-}"
+db_name="${DB_NAME:-}"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -30,7 +31,7 @@ export SETUP="${SETUP:-true}"
 usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
-                       [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo]
+                       [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>]
                        [CONTAINER=docker|podman] [OWNER=<owner>] [OUTPUT=<dir> | DEST=<dir>]
                        [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
@@ -39,6 +40,7 @@ Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
   GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
   DB              postgres | mongo | dynamo (default: postgres)
+  DB_NAME         Database name (default: APP with underscores; unused by dynamo)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           Owner/namespace that prefixes the image names (default: local)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
@@ -111,6 +113,7 @@ answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$db" ] || answers+=(-d "db=$db")
 [ -z "$container" ] || answers+=(-d "container=$container")
 [ -z "$owner" ] || answers+=(-d "owner=$owner")
+[ -z "$db_name" ] || answers+=(-d "db_name=$db_name")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")
