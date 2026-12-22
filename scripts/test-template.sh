@@ -16,6 +16,10 @@ for framework in "${frameworks[@]}"; do
   echo "================ $framework ================"
   APP="demo-$framework" FRAMEWORK="$framework" OUTPUT="$workdir" TEMPLATE=local \
     "$TEMPLATE_DIR/scripts/create-app.sh"
-  (cd "$workdir/demo-$framework" && task check:all)
+  # The generator's variables (OWNER, DB_NAME...) are also settings of the generated
+  # app, so they must not leak into its test run.
+  (cd "$workdir/demo-$framework" &&
+    env -u APP -u FRAMEWORK -u PYTHON_VERSION -u GIT_REPO -u DB -u DB_NAME -u CONTAINER \
+      -u OWNER -u OUTPUT -u DEST -u DESCRIPTION -u SETUP -u TEMPLATE task check:all)
 done
 echo "All generated projects pass their quality gate: ${frameworks[*]}"
