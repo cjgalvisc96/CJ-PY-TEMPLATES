@@ -21,3 +21,10 @@ the architecture each session.
   the quality gate.
 - **Skills** are step-by-step procedures for recurring structural tasks.
 - **Commands** are runnable workflows. `quality-gate` is the pre-merge check that mirrors CI.
+
+## Relationship to the agent harness
+
+The role-based agent team lives under `.agents/` (Lead, Developer, Architect, Tester, DevOps, SRE).
+The `.claude/` rules and skills are the concrete conventions those roles enforce — the Architect
+owns the architecture rules and import-linter contracts, the Developer follows the skills, and the
+Tester owns the testing rule.

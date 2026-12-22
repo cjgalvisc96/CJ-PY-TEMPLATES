@@ -94,5 +94,5 @@ task help
 ```
 
 Mention that `items` is an example bounded context to copy, rename or delete, that the project
-carries its own `.claude/` rules and skills (`add-bounded-context`, `add-use-case`), and that
-template improvements can be pulled later with `uvx copier update --trust`.
+carries its own agent harness (`.agents/`) and `.claude/` rules and skills
+(`add-bounded-context`, `add-use-case`).

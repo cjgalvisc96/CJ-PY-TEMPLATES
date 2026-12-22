@@ -99,7 +99,8 @@ my-app/
 ├── migrations/               # Atlas versioned SQL
 ├── Dockerfile, docker-compose.yml
 ├── Taskfile.yml              # check:*, test:*, docker:*, atlas:*
-├── .github/workflows/ci.yml
+├── .github/workflows/ci.yml  # lint, types, dead code, architecture, tests as separate jobs
+├── .agents/                  # agent harness: role charters (lead, developer, architect, …)
 └── .claude/                  # architecture/style/testing rules and skills for AI-assisted work
 ```
 
@@ -113,21 +114,14 @@ my-app/
 - **`items` is an example** vertical slice (CRUD + pagination + soft delete + a domain event) to
   copy, rename or delete.
 
-## Updating a generated project
+## Why `--trust`
 
-Each project records its answers in `.copier-answers.yml`, so template changes can be pulled in
-later:
-
-```bash
-cd my-app
-uvx copier update --trust
-```
-
-`--trust` is needed because the template runs post-render tasks (`_tasks` in `copier.yml`): ruff
+Copier needs `--trust` because the template runs post-render tasks (`_tasks` in `copier.yml`): ruff
 on the rendered code, since import order and line wrapping depend on the package name, plus the
-first-time bootstrap. Projects record `gh:cjgalvisc96/CJ-PY-TEMPLATES` as their source, so updates
-work from any machine. Copier picks the latest git tag of this repository (the default branch
-while there are none), so tag releases (`v1.0.0`, …) once you rely on updates.
+first-time bootstrap. `task create-app` and the skill pass it for you.
+
+Generated projects keep no link to the template (no `.copier-answers.yml`): they are yours to
+evolve, and template changes are not pulled in with `copier update`.
 
 ## Working on the template
 

@@ -16,9 +16,8 @@ COPIER="${COPIER:-uvx --from copier>=9.5,<10 copier}"
 app="${APP:-}"
 framework="${FRAMEWORK:-}"
 description="${DESCRIPTION:-}"
-# The published template by default, so the generated project records a source
-# that `copier update` can reach from any machine. TEMPLATE=local renders this
-# checkout as it is on disk (uncommitted changes included).
+# The published template by default; TEMPLATE=local renders this checkout as it
+# is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
 export SETUP="${SETUP:-true}"
 

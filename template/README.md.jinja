@@ -5,9 +5,6 @@
 A **modular monolith** built with **{{ framework_title }}**, Domain-Driven Design and a layered
 architecture per bounded context.
 
-Generated from the CJ-PY-TEMPLATES Copier template; the answers live in `.copier-answers.yml`, so
-template improvements can be pulled later with `copier update --trust`.
-
 ## Quick start
 
 ```bash
@@ -70,8 +67,12 @@ tests/                       # unit (fakes) · integration (SQLite + real HTTP) 
   logic in handlers.
 - Coverage gate: **≥ 95%** (`task test:coverage`).
 
-See `.claude/rules/` for the full conventions and `.claude/skills/` for step-by-step guides to
-adding a bounded context or a use case.
+## AI-assisted development
+
+- `.agents/` — the **agent harness**: role charters (Lead, Developer, Architect, Tester, DevOps,
+  SRE) with each role's responsibilities and boundaries. Start at `.agents/README.md`.
+- `.claude/rules/` — the conventions those roles enforce (architecture, coding style, testing).
+- `.claude/skills/` — step-by-step guides for adding a bounded context or a use case.
 {%- if framework == 'flask' %}
 
 ## Flask and async

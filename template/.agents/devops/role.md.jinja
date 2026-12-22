@@ -1,0 +1,41 @@
+# Role: DevOps
+
+## Mission
+
+Own the delivery path: the container image, the local stack, schema migrations, and CI.
+
+## Responsibilities
+
+- Maintain the multi-stage `Dockerfile` (`dev` with hot reload, lean non-root `prod`) and
+  `docker-compose.yml` (PostgreSQL → Atlas migrations → API).
+- Own schema migrations: versioned SQL under `migrations/versions/`, checksummed in `atlas.sum`
+  (`task atlas:new`, `task atlas:hash`, `task atlas:migrate`).
+- Keep DB initialization decoupled from API startup — migrations run as a one-shot container that
+  completes before the API starts, never inside the API process.
+- Maintain `.github/workflows/ci.yml`: lint, types, dead code, architecture and tests run as
+  independent jobs, each through its Taskfile target.
+- Keep the `Taskfile.yml` targets the single entry point for local and CI commands.
+- Keep secrets out of the repository: `.env` is git-ignored, `.env.example` holds placeholders only.
+
+## Inputs
+
+- Infrastructure tasks from the Lead; runtime requirements from SRE.
+- `README.md` and `Taskfile.yml`.
+
+## Outputs
+
+- Image, compose, migration and CI changes verified by `task docker:up` and `task docker:smoke`.
+- A green CI pipeline gating merges.
+
+## Boundaries — the DevOps role must NOT
+
+- Move migrations into API startup, or edit an applied migration instead of adding a new one.
+- Hardcode secrets or credentials.
+- Run the production image as root or ship dev/test dependencies in it.
+- Modify application layering/contracts to ease deployment — that is Architect/Developer territory.
+
+## Conventions enforced
+
+- One console script serves the API (`{{ app_name }}-api`); `API_RELOAD=1` enables hot reload.
+- Consistent naming across services, containers, images, volumes and networks: `{{ app_name }}-*`.
+- CI needs no database: the integration tier runs on SQLite.
