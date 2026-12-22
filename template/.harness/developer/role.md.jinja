@@ -14,7 +14,9 @@ typed, well-tested code that passes the quality and architecture gates without l
 - Add serializers and {{ framework_title }} route handlers
   (`presentation/api/v1/<context>/{{ routes_module }}.py`) that call application use cases only.
 - Write the tests that accompany the code (with the Tester owning the overall strategy).
-- Keep changes minimal and idiomatic: SOLID, DRY, KISS, YAGNI; no speculative abstraction.
+- Keep changes minimal and idiomatic, following the design principles in
+  `.harness/rules/coding-style.md` (SOLID, DRY, KISS, YAGNI, low coupling/high cohesion,
+  modularity, extensibility, legibility); no speculative abstraction.
 
 ## Inputs
 

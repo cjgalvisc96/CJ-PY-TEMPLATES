@@ -57,7 +57,9 @@ These are the non-negotiables that bind all roles:
   `ApplicationContainer`.
 - **Presentation purity**: {{ framework_title }} is imported in `presentation/` only; route handlers
   call `application/` use cases; serializers map to/from DTOs, never DB models.
-- **Design discipline**: SOLID, DRY, KISS, YAGNI; overengineering is a defect.
+- **Design principles**: SOLID, DRY, KISS, YAGNI, low coupling and high cohesion, modularity,
+  extensibility, legibility and the established design patterns — without overengineering,
+  which is a defect ([`rules/coding-style.md`](rules/coding-style.md)).
 
 The rules are spelled out in [`rules/`](rules/), and the step-by-step procedures in
 [`skills/`](skills/). [`commands/quality-gate.md`](commands/quality-gate.md) is the check every
