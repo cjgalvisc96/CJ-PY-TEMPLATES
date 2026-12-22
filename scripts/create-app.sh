@@ -30,7 +30,7 @@ export SETUP="${SETUP:-true}"
 usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version>]
-                       [GIT_REPO=github|gitlab] [DB=postgres|mssql|oracle|mongo|dynamo]
+                       [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo]
                        [CONTAINER=docker|podman] [OWNER=<owner>] [OUTPUT=<dir> | DEST=<dir>]
                        [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
@@ -38,7 +38,7 @@ Usage: task create-app APP=<name> FRAMEWORK=<framework> [PYTHON_VERSION=<version
   FRAMEWORK       ${FRAMEWORKS// / | } (required)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
   GIT_REPO        github | gitlab: which CI pipeline to generate (default: github)
-  DB              postgres | mssql | oracle | mongo | dynamo (default: postgres)
+  DB              postgres | mongo | dynamo (default: postgres)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           Owner/namespace that prefixes the image names (default: local)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
@@ -67,12 +67,11 @@ case "$git_repo" in
   *) die "unknown GIT_REPO '$git_repo' (choose one of: github, gitlab)" ;;
 esac
 case "$db" in
-  ""|postgres|mssql|oracle|mongo|dynamo) ;;
+  ""|postgres|mongo|dynamo) ;;
   postgresql) db=postgres ;;
-  mmsql|sqlserver) db=mssql ;;
   mongodb) db=mongo ;;
   dynamodb) db=dynamo ;;
-  *) die "unknown DB '$db' (choose one of: postgres, mssql, oracle, mongo, dynamo)" ;;
+  *) die "unknown DB '$db' (choose one of: postgres, mongo, dynamo)" ;;
 esac
 case "$container" in
   ""|docker|podman) ;;

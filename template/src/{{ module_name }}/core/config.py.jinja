@@ -25,12 +25,9 @@ class Settings(BaseSettings):
 {%- else %}
     db_host: str = "localhost"
     db_port: int = {{ db_port }}
-    db_name: str = "{{ 'FREEPDB1' if db == 'oracle' else module_name }}"
-    db_user: str = "{{ 'sa' if db == 'mssql' else module_name }}"
+    db_name: str = "{{ module_name }}"
+    db_user: str = "{{ module_name }}"
     db_password: str = "changeme"
-{%- endif %}
-{%- if db == 'mssql' %}
-    db_trust_server_certificate: bool = False  # true only for a self-signed local server
 {%- endif %}
 {%- if db == 'mongo' %}
     db_auth_source: str = "admin"
@@ -59,14 +56,6 @@ class Settings(BaseSettings):
         server = f"{credentials}@{self.db_host}:{self.db_port}"
 {%- if db == 'postgres' %}
         return f"postgresql+asyncpg://{server}/{self.db_name}"
-{%- elif db == 'mssql' %}
-        trust = "yes" if self.db_trust_server_certificate else "no"
-        return (
-            f"mssql+aioodbc://{server}/{self.db_name}"
-            f"?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate={trust}"
-        )
-{%- elif db == 'oracle' %}
-        return f"oracle+oracledb://{server}/?service_name={self.db_name}"
 {%- elif db == 'mongo' %}
         return f"mongodb://{server}/?authSource={self.db_auth_source}"
 {%- endif %}

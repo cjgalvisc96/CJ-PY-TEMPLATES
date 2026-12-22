@@ -51,10 +51,8 @@ contexts/<name>/
 ### 3. Schema
 
 {% if migrations == 'atlas' -%}
-`task atlas:new NAME=add_<name>`, write the SQL for the new table, then `task atlas:hash`.
-{%- elif migrations == 'alembic' -%}
-With the stack up, `task alembic:new NAME="add <name>"` generates the revision from the new model;
-review it before committing.
+`task atlas:diff NAME=add_<name>` generates the SQL migration from the new model; review it
+before committing. (To hand-write one instead: `task atlas:new`, then `task atlas:hash`.)
 {%- elif migrations == 'init' -%}
 Add the table name to `TABLES` in `src/{{ module_name }}/db_init.py`; `task db:init` creates it.
 {%- else -%}

@@ -1,6 +1,7 @@
 # CJ-PY-TEMPLATES
 
-Scaffolds a new Python service — a DDD modular monolith with FastAPI, Flask, Falcon or Litestar —
+Scaffolds a new Python service — a DDD modular monolith with FastAPI, Flask, Falcon or Litestar,
+on PostgreSQL, MongoDB or DynamoDB —
 that passes its own lint, type, test and architecture gates from the first commit.
 
 There are two ways to use it: the **skill** (from any machine, no clone needed) and the **task**
@@ -14,6 +15,9 @@ There are two ways to use it: the **skill** (from any machine, no clone needed) 
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar` | required |
 | `PYTHON_VERSION` | `3.14` or newer, as `3.x` or `3.x.y` | `3.15.0` |
 | `GIT_REPO` | `github` or `gitlab` — which CI pipeline is generated | `github` |
+| `DB` | `postgres`, `mongo` or `dynamo` | `postgres` |
+| `CONTAINER` | `docker` or `podman` — engine used by the local stack | `docker` |
+| `OWNER` | Owner (team or registry namespace) that prefixes the image names | `local` |
 | `DESCRIPTION` | One-line project description | — |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init`, first commit) | — |
 
@@ -28,7 +32,7 @@ Fetch and follow the skill at
 https://raw.githubusercontent.com/cjgalvisc96/CJ-PY-TEMPLATES/main/.claude/skills/create-app/SKILL.md
 to scaffold a new project from scratch, with these arguments:
 
-APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0 GIT_REPO=github
+APP=my-app FRAMEWORK=fastapi DB=postgres CONTAINER=docker OWNER=local
 ```
 
 The skill also accepts `DEST=<dir>` to name the project directory. Without it, the project goes
@@ -48,6 +52,7 @@ Needs [uv](https://docs.astral.sh/uv/), git and [Task](https://taskfile.dev/).
 ```bash
 task create-app APP=my-app FRAMEWORK=fastapi
 task create-app APP=my-app FRAMEWORK=flask PYTHON_VERSION=3.14 GIT_REPO=gitlab
+task create-app APP=my-app FRAMEWORK=falcon DB=mongo CONTAINER=podman OWNER=platform-team
 task create-app APP=my-app FRAMEWORK=litestar DEST=~/code/my-app
 ```
 
@@ -66,12 +71,18 @@ first commit; in an existing repository the files are left for you to commit.
 
 ```bash
 cd my-app
-task check:all     # ruff, pyright, vulture, tests + coverage, import-linter
-task docker:up     # PostgreSQL → migrations → API on http://localhost:8000
+task docker:up     # database and API on http://localhost:8000 (podman:up with CONTAINER=podman)
 task docker:smoke
+task check:all     # ruff, pyright, vulture, tests + coverage, import-linter
+task docs:serve    # the project's documentation site
 ```
 
-The project's own `README.md` describes its layout, API and conventions.
+With `DB=mongo` or `DB=dynamo`, run `task test:db` before the tests: the integration tests use
+the local database. PostgreSQL projects test on SQLite and need nothing running.
+
+Every project also gets PostgreSQL migrations through Atlas (`task atlas:diff` generates them from
+the SQLAlchemy models), an observability stack that is off until `OBSERVABILITY_ENABLE=true`, and
+its own `README.md` and `docs/` describing layout, API and conventions.
 
 ## Changing the template
 
@@ -80,6 +91,7 @@ The project tree is in `template/` and the questions are in `copier.yml`. Check 
 ```bash
 task test                      # generate an app per framework and run its quality gate
 task test FRAMEWORK=flask      # just one
+task test DB=mongo             # another database (mongo and dynamo need theirs on localhost)
 ```
 
 `task test` renders this clone as it is on disk. The skill and `task create-app` render the

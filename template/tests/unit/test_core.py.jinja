@@ -34,19 +34,9 @@ def test_settings_derive_dsn_and_cors_origins():
         db_port=1,
         db_name="d",
         cors_allow_origins="http://a, http://b",
-{%- if db == 'mssql' %}
-        db_trust_server_certificate=False,
-{%- endif %}
     )
 {%- if db == 'postgres' %}
     assert settings.database_dsn == "postgresql+asyncpg://u:p%40ss@h:1/d"
-{%- elif db == 'mssql' %}
-    assert settings.database_dsn.startswith("mssql+aioodbc://u:p%40ss@h:1/d?driver=ODBC")
-    assert settings.database_dsn.endswith("TrustServerCertificate=no")
-    trusting = Settings(db_trust_server_certificate=True)
-    assert trusting.database_dsn.endswith("TrustServerCertificate=yes")
-{%- elif db == 'oracle' %}
-    assert settings.database_dsn == "oracle+oracledb://u:p%40ss@h:1/?service_name=d"
 {%- elif db == 'mongo' %}
     assert settings.database_dsn == "mongodb://u:p%40ss@h:1/?authSource=admin"
 {%- endif %}

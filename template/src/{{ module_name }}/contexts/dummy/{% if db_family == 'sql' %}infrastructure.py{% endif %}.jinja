@@ -13,12 +13,11 @@ class DummyModel(BaseModel):
     __tablename__ = "dummies"
 
     name: Mapped[str] = mapped_column(String(200))
-    # Nullable because some engines (Oracle) store '' as NULL; the domain always sees a str.
-    description: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text, default="")
 
 
 def _to_entity(model: DummyModel) -> Dummy:
-    return Dummy(id=DummyId(model.id), name=model.name, description=model.description or "")
+    return Dummy(id=DummyId(model.id), name=model.name, description=model.description)
 
 
 class SqlAlchemyDummyRepository(DummyRepository):
@@ -29,7 +28,7 @@ class SqlAlchemyDummyRepository(DummyRepository):
     async def add(self, dummy: Dummy) -> None:
         session = current_session()
         session.add(
-            DummyModel(id=dummy.id.value, name=dummy.name, description=dummy.description or None)
+            DummyModel(id=dummy.id.value, name=dummy.name, description=dummy.description)
         )
         await session.flush()
 
@@ -58,7 +57,7 @@ class SqlAlchemyDummyRepository(DummyRepository):
         if model is None:
             raise ValueError(f"Dummy not found for update: {dummy.id}")
         model.name = dummy.name
-        model.description = dummy.description or None
+        model.description = dummy.description
         await current_session().flush()
 
     async def delete(self, dummy_id: DummyId) -> None:

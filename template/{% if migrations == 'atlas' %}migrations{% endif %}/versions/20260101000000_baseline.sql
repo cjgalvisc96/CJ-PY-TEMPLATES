@@ -5,7 +5,7 @@
 CREATE TABLE "dummies" (
     "id"          uuid PRIMARY KEY,
     "name"        varchar(200) NOT NULL,
-    "description" text,
+    "description" text         NOT NULL,
     "created_at"  timestamptz  NOT NULL DEFAULT now(),
     "updated_at"  timestamptz  NOT NULL DEFAULT now(),
     "deleted_at"  timestamptz

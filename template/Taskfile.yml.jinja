@@ -184,6 +184,26 @@ tasks:
         {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network {{ app_name }}-net -v "$PWD/migrations:/work:ro" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate status --url "{% raw %}{{.ATLAS_URL}}{% endraw %}" --dir file://versions
 
+  atlas:diff:
+    desc: Generate a migration from the SQLAlchemy models (NAME=add_something)
+    deps: [{{ container }}:_check]
+    requires:
+      vars: [NAME]
+    cmds:
+      # 1. The desired schema: the DDL of every model (atlas-provider-sqlalchemy).
+      - "{% raw %}{{.PY}}{% endraw %} python migrations/schema.py > migrations/schema.sql"
+      # 2. Atlas diffs it against the migrations, using a throwaway database to compute the change.
+      - |
+        dev={{ app_name }}-atlas-dev
+        {% raw %}{{.CONTAINER}}{% endraw %} run -d --rm --name $dev -e POSTGRES_PASSWORD=dev docker.io/library/postgres:17-alpine > /dev/null
+        trap '{% raw %}{{.CONTAINER}}{% endraw %} rm -f $dev > /dev/null' EXIT
+        until {% raw %}{{.CONTAINER}}{% endraw %} exec $dev pg_isready -q -U postgres; do sleep 1; done
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network container:$dev --user "$(id -u):$(id -g)" \
+          -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+          migrate diff {% raw %}{{.NAME}}{% endraw %} --dir file://versions --to file://schema.sql \
+          --dev-url "postgres://postgres:dev@localhost:5432/postgres?sslmode=disable"
+      - echo "Review the new file under migrations/versions/ before committing."
+
   atlas:new:
     desc: Create a new empty versioned migration to hand-edit (NAME=add_something)
     deps: [{{ container }}:_check]
@@ -202,25 +222,6 @@ tasks:
       - |
         {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate hash --dir file://versions
-{%- elif migrations == 'alembic' %}
-
-  # --- Migrations (Alembic) — they run inside the stack, where the database is reachable
-  alembic:migrate:
-    desc: Apply pending revisions to the running database
-    cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic upgrade head"
-
-  alembic:status:
-    desc: Show the revision the running database is at
-    cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic current"
-
-  alembic:new:
-    desc: Create a revision from the model changes (NAME="add something")
-    requires:
-      vars: [NAME]
-    cmds:
-      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision --autogenerate -m "{% raw %}{{.NAME}}{% endraw %}"'
 {%- elif migrations == 'init' %}
 
   # --- Tables ------------------------------------------------------------------

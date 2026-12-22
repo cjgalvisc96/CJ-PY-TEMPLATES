@@ -8,19 +8,6 @@ ENV PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 WORKDIR /app
-{%- if db == 'mssql' %}
-
-# SQL Server is reached through the Microsoft ODBC Driver 18 (installing it accepts its EULA).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates \
-    && . /etc/os-release \
-    && curl -fsSL -o /tmp/microsoft.deb \
-        "https://packages.microsoft.com/config/debian/${VERSION_ID}/packages-microsoft-prod.deb" \
-    && dpkg -i /tmp/microsoft.deb \
-    && apt-get update \
-    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
-    && rm -rf /tmp/microsoft.deb /var/lib/apt/lists/*
-{%- endif %}
 
 # --- Builder: resolve + install runtime dependencies (cached on lockfile) ---
 FROM base AS builder
@@ -29,9 +16,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-default-groups --no-install-project
 COPY README.md ./
 COPY src ./src
-{%- if migrations == 'alembic' %}
-COPY migrations ./migrations
-{%- endif %}
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-default-groups
 

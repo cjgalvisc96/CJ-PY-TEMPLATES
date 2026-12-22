@@ -5,7 +5,7 @@ description: >-
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
   template, e.g. `/create-app APP=my-app FRAMEWORK=fastapi`.
-argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> FRAMEWORK=fastapi|flask|falcon|litestar [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [CONTAINER=docker|podman] [OWNER=<owner>] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -24,6 +24,9 @@ Arguments: `$ARGUMENTS`
 | `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. **Required.** |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
 | `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `github`. |
+| `DB` | `postgres`, `mongo` or `dynamo`. Default: `postgres`. |
+| `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
+| `OWNER` | Owner (team or registry namespace) that prefixes the image names. Default: `local`. |
 | `DEST` | Project directory. Default: see step 2. |
 | `DESCRIPTION` | One-line project description. |
 | `SETUP=false` | Only render the files (skip `uv sync`, `.env`, `git init` and the first commit). |
@@ -67,6 +70,8 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
 - Add `-d git_repo=<GIT_REPO>` when one was given. `github` (the default) generates
   `.github/workflows/ci.yml`; `gitlab` generates `.gitlab-ci.yml` instead. If the destination is
   a clone whose `origin` remote is on GitLab and no `GIT_REPO` was given, suggest `gitlab`.
+- Add `-d db=<DB>`, `-d container=<CONTAINER>` and `-d owner=<OWNER>` when given (lowercase).
+  Only `postgres`, `mongo` and `dynamo` exist: for any other database, say so and stop.
 - Add `-d description="<DESCRIPTION>"` when one was given.
 - Prefix the command with `SETUP=false ` when the user asked for files only.
 - `--trust` is required: the template's post-render tasks format the code with ruff, run
@@ -84,6 +89,11 @@ Unless `SETUP=false` was given, confirm the project is born green:
 cd <DEST> && task check:all
 ```
 
+With `DB=mongo` or `DB=dynamo` the integration tests need the local database: run
+`task test:db` first (it needs the container engine). If the engine is unavailable, run the four
+checks that need no database (`task check:linter check:types check:deadcode check:architecture`
+and `task test:unit`) and say that the integration tests were not run.
+
 This runs ruff, pyright, vulture, the tests with the coverage gate, and the import-linter
 contracts (it needs [Task](https://taskfile.dev/); if `task` is missing, say so instead of
 improvising the commands). If it fails, show the failing output and stop: a red gate on a freshly
@@ -95,9 +105,10 @@ Tell the user where the project is, whether a first commit was created or the fi
 to be committed, and the next commands:
 
 ```bash
-task docker:up      # PostgreSQL → Atlas migrations → API on http://localhost:8000
-task docker:smoke
-task help
+task <CONTAINER>:up      # database and API on http://localhost:8000 (docker:up or podman:up)
+task <CONTAINER>:smoke
+task docs:serve          # the project's documentation
+task                     # every task
 ```
 
 Mention that `items` is an example bounded context to copy, rename or delete, that the project

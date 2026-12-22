@@ -71,8 +71,6 @@ db:
   help: Database
   choices:
     PostgreSQL: postgres
-    Microsoft SQL Server: mssql
-    Oracle Database: oracle
     MongoDB: mongo
     Amazon DynamoDB: dynamo
   default: postgres
@@ -135,24 +133,24 @@ python_minor:
 db_family:
   type: str
   when: false
-  default: "{{ {'postgres': 'sql', 'mssql': 'sql', 'oracle': 'sql', 'mongo': 'mongo', 'dynamo': 'dynamo'}[db] }}"
+  default: "{{ {'postgres': 'sql', 'mongo': 'mongo', 'dynamo': 'dynamo'}[db] }}"
 
 db_title:
   type: str
   when: false
-  default: "{{ {'postgres': 'PostgreSQL', 'mssql': 'SQL Server', 'oracle': 'Oracle Database', 'mongo': 'MongoDB', 'dynamo': 'DynamoDB'}[db] }}"
+  default: "{{ {'postgres': 'PostgreSQL', 'mongo': 'MongoDB', 'dynamo': 'DynamoDB'}[db] }}"
 
 db_port:
   type: str
   when: false
-  default: "{{ {'postgres': '5432', 'mssql': '1433', 'oracle': '1521', 'mongo': '27017', 'dynamo': '8000'}[db] }}"
+  default: "{{ {'postgres': '5432', 'mongo': '27017', 'dynamo': '8000'}[db] }}"
 
-# How the schema reaches the database: versioned SQL (Atlas), Alembic revisions,
-# a table-creation script, or nothing at all.
+# How the schema reaches the database: versioned SQL applied by Atlas, a
+# table-creation script, or nothing at all.
 migrations:
   type: str
   when: false
-  default: "{{ {'postgres': 'atlas', 'mssql': 'alembic', 'oracle': 'alembic', 'mongo': 'none', 'dynamo': 'init'}[db] }}"
+  default: "{{ {'postgres': 'atlas', 'mongo': 'none', 'dynamo': 'init'}[db] }}"
 
 compose_file:
   type: str

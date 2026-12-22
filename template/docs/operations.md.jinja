@@ -8,10 +8,6 @@
 1. **{{ db_title }}**
 2. **Atlas** applies the versioned SQL in `migrations/versions/`
 3. **API** with hot reload on http://localhost:8000
-{%- elif migrations == 'alembic' -%}
-1. **{{ db_title }}**
-2. **Alembic** applies the revisions in `migrations/versions/`
-3. **API** with hot reload on http://localhost:8000
 {%- elif migrations == 'init' -%}
 1. **DynamoDB Local**
 2. **db-init** creates the missing tables (`{{ app_name }}-db-init`)
@@ -33,29 +29,18 @@ The images are named `OWNER/{{ app_name }}`; `OWNER` comes from `.env`.
 ## Database
 
 {% if migrations == 'atlas' -%}
-The schema lives in versioned SQL files, applied by [Atlas](https://atlasgo.io/).
+The schema lives in versioned SQL files under `migrations/versions/`, applied by
+[Atlas](https://atlasgo.io/). `atlas:diff` uses
+[atlas-provider-sqlalchemy](https://github.com/ariga/atlas-provider-sqlalchemy) to read the
+models, so a model change becomes a reviewed SQL migration.
 
 | Task | What it does |
 |------|--------------|
-| `task atlas:new NAME=add_something` | Create an empty migration to edit |
+| `task atlas:diff NAME=add_something` | Generate a migration from the SQLAlchemy models |
+| `task atlas:new NAME=add_something` | Create an empty migration to hand-write |
 | `task atlas:hash` | Recompute `atlas.sum` after editing a migration |
 | `task atlas:migrate` | Apply pending migrations to the running database |
 | `task atlas:status` | Show applied and pending migrations |
-{%- elif migrations == 'alembic' -%}
-The schema lives in [Alembic](https://alembic.sqlalchemy.org/) revisions under
-`migrations/versions/`.
-
-| Task | What it does |
-|------|--------------|
-| `task alembic:new NAME="add something"` | Create a revision from the model changes |
-| `task alembic:migrate` | Apply pending revisions to the running database |
-| `task alembic:status` | Show the current revision |
-{%- if db == 'mssql' %}
-
-!!! note "ODBC driver"
-    SQL Server is reached through the **Microsoft ODBC Driver 18**. The container image
-    installs it; to run the API on the host (`task run`), install it there too.
-{%- endif %}
 {%- elif migrations == 'init' -%}
 DynamoDB has no schema migrations: tables are created by `{{ app_name }}-db-init`
 (`task db:init`), which only adds the missing ones. Each context names its tables in its
