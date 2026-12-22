@@ -87,6 +87,41 @@ Every project also gets PostgreSQL migrations through Atlas (`task atlas:diff` g
 the SQLAlchemy models), an observability stack (`simple` or `complete`) that is off until `OBSERVABILITY_ENABLE=true`, and
 its own `README.md` and `docs/` describing layout, API and conventions.
 
+## What a generated project looks like
+
+Captured from a project generated with `APP=my-app FRAMEWORK=fastapi OBSERVABILITY_ENGINE=grafana`,
+running locally with a few minutes of traffic.
+
+**API documentation** (served by the app)
+
+![API documentation](docs/screenshots/api-docs.png)
+
+**Project documentation site** (`task docs:serve`)
+
+![Documentation site](docs/screenshots/docs-site.png)
+
+**Service overview dashboard** — request rate, errors, latency, database operations and logs
+
+![Service overview dashboard](docs/screenshots/dashboard-service-overview.png)
+
+**Request latency per route**
+
+![Request latency dashboard](docs/screenshots/dashboard-request-latency.png)
+
+**Database operations and connection pool**
+
+![Database operations dashboard](docs/screenshots/dashboard-database.png)
+
+![Database connection pool dashboard](docs/screenshots/dashboard-db-pool.png)
+
+**A request's trace**, with its database statements
+
+![Trace of a request](docs/screenshots/trace.png)
+
+**Logs**, each linked to its trace
+
+![Logs](docs/screenshots/logs.png)
+
 ## Changing the template
 
 The project tree is in `template/` and the questions are in `copier.yml`. Check a change with:
