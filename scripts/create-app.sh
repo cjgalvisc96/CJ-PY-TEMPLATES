@@ -4,29 +4,36 @@
 #
 #   task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar
 #
-# Optional: OUTPUT=<parent dir>  DESCRIPTION=<text>  SETUP=false
+# Optional: OUTPUT=<parent dir> | DEST=<project dir>  DESCRIPTION=<text>  SETUP=false
+#           TEMPLATE=<copier source>
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TEMPLATE_URL="gh:cjgalvisc96/CJ-PY-TEMPLATES"
 FRAMEWORKS="fastapi flask falcon litestar"
-COPIER="${COPIER:-uvx --from copier>=9.4,<10 copier}"
+COPIER="${COPIER:-uvx --from copier>=9.5,<10 copier}"
 
 app="${APP:-}"
 framework="${FRAMEWORK:-}"
-output="${OUTPUT:-}"
 description="${DESCRIPTION:-}"
-setup=1
-case "${SETUP:-true}" in false|0|no) setup=0 ;; esac
+# The published template by default, so the generated project records a source
+# that `copier update` can reach from any machine. TEMPLATE=local renders this
+# checkout as it is on disk (uncommitted changes included).
+template="${TEMPLATE:-$TEMPLATE_URL}"
+export SETUP="${SETUP:-true}"
 
 usage() {
   cat <<USAGE
-Usage: task create-app APP=<name> FRAMEWORK=<framework> [OUTPUT=<dir>] [DESCRIPTION=<text>] [SETUP=false]
+Usage: task create-app APP=<name> FRAMEWORK=<framework> [OUTPUT=<dir> | DEST=<dir>]
+                       [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
 
-  APP          Application name in kebab-case, e.g. my-app (required)
-  FRAMEWORK    ${FRAMEWORKS// / | } (required)
-  OUTPUT       Parent directory for the new project (default: next to this repo)
-  DESCRIPTION  One-line project description
-  SETUP=false  Only render the files: skip uv sync, git init and the first commit
+  APP             Application name in kebab-case, e.g. my-app (required)
+  FRAMEWORK       ${FRAMEWORKS// / | } (required)
+  OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
+  DEST            Exact project directory instead, e.g. a freshly cloned empty repository
+  DESCRIPTION     One-line project description
+  SETUP=false     Only render the files: skip uv sync, .env, git init and the first commit
+  TEMPLATE=local  Render this checkout (with uncommitted changes) instead of $TEMPLATE_URL
 USAGE
 }
 
@@ -43,12 +50,29 @@ case " $FRAMEWORKS " in
 esac
 command -v uv >/dev/null 2>&1 \
   || die "uv is required: https://docs.astral.sh/uv/getting-started/installation/"
+[ -z "${DEST:-}" ] || [ -z "${OUTPUT:-}" ] || die "give OUTPUT or DEST, not both"
 
-output="${output:-$(dirname "$TEMPLATE_DIR")}"
-mkdir -p "$output"
-dest="$(cd "$output" && pwd)/$app"
-if [ -e "$dest" ] && [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
-  die "destination already exists and is not empty: $dest"
+if [ -n "${DEST:-}" ]; then
+  mkdir -p "$DEST"
+  dest="$(cd "$DEST" && pwd)"
+else
+  output="${OUTPUT:-$(dirname "$TEMPLATE_DIR")}"
+  mkdir -p "$output"
+  dest="$(cd "$output" && pwd)/$app"
+fi
+
+# An existing destination is fine only if it is a blank repository: nothing but
+# what a fresh clone holds. Those few files are replaced by the template's.
+if [ -d "$dest" ]; then
+  extra="$(find "$dest" -mindepth 1 -maxdepth 1 \
+    ! -name .git ! -name .gitignore ! -iname 'README*' ! -iname 'LICENSE*' -print -quit)"
+  [ -z "$extra" ] || die "destination is not empty: $dest (found $(basename "$extra"))"
+fi
+
+source_args=("$template")
+if [ "$template" = local ]; then
+  # --vcs-ref HEAD: render the checkout as it is, not its latest tag.
+  source_args=(--vcs-ref HEAD "$TEMPLATE_DIR")
 fi
 
 answers=(-d "app_name=$app" -d "framework=$framework")
@@ -59,31 +83,15 @@ author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_email" ] || answers+=(-d "author_email=$author_email")
 
 echo "==> Rendering $app ($framework) into $dest"
-# --vcs-ref HEAD: render the template as it is checked out, not its latest tag.
-# --trust: the template formats the rendered code with ruff (see _tasks in copier.yml).
-$COPIER copy --trust --defaults --quiet --vcs-ref HEAD "${answers[@]}" "$TEMPLATE_DIR" "$dest"
-
-if [ "$setup" -eq 1 ]; then
-  cd "$dest"
-  [ -f .env ] || cp .env.example .env
-  echo "==> Installing dependencies (uv sync)"
-  uv sync --quiet
-  if command -v git >/dev/null 2>&1; then
-    echo "==> Creating the git repository"
-    git init --quiet --initial-branch=main
-    git add --all
-    # A baseline commit is what lets \`copier update\` pull template changes later.
-    git commit --quiet --message "chore: scaffold $app from the $framework template" \
-      || echo "create-app: skipped the first commit (configure git user.name/user.email, then commit)" >&2
-  fi
-fi
+# --trust: the template formats and bootstraps the project (see _tasks in copier.yml).
+$COPIER copy --trust --defaults --overwrite --quiet "${answers[@]}" "${source_args[@]}" "$dest"
 
 echo
 echo "Created $app ($framework) in $dest"
 echo
 echo "Next:"
 echo "  cd $dest"
-[ "$setup" -eq 1 ] || echo "  task env:create   # install dependencies and seed .env"
+[ "$SETUP" != false ] || echo "  task env:create   # install dependencies and seed .env"
 echo "  task check:all    # lint, types, dead code, tests + coverage, architecture"
 echo "  task docker:up    # PostgreSQL + migrations + API on http://localhost:8000"
 echo "  task help"

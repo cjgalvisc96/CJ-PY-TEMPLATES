@@ -13,7 +13,7 @@ trap 'rm -rf "$workdir"' EXIT
 
 for framework in "${frameworks[@]}"; do
   echo "================ $framework ================"
-  APP="demo-$framework" FRAMEWORK="$framework" OUTPUT="$workdir" \
+  APP="demo-$framework" FRAMEWORK="$framework" OUTPUT="$workdir" TEMPLATE=local \
     "$TEMPLATE_DIR/scripts/create-app.sh"
   (cd "$workdir/demo-$framework" && task check:all)
 done

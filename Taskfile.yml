@@ -16,17 +16,22 @@ tasks:
         task create-app APP=my-app FRAMEWORK=fastapi
         task create-app APP=my-app FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 
-      APP          application name in kebab-case (required)
-      FRAMEWORK    fastapi | flask | falcon | litestar (required)
-      OUTPUT       parent directory for the project (default: next to this repository)
-      DESCRIPTION  one-line project description
-      SETUP=false  only render the files (skip uv sync, git init and the first commit)
+      APP             application name in kebab-case (required)
+      FRAMEWORK       fastapi | flask | falcon | litestar (required)
+      OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
+      DEST            exact project directory instead, e.g. a freshly cloned empty repository
+      DESCRIPTION     one-line project description
+      SETUP=false     only render the files (skip uv sync, .env, git init and the first commit)
+      TEMPLATE=local  render this checkout, uncommitted changes included, instead of the
+                      published template
     env:
       APP: "{{.APP}}"
       FRAMEWORK: "{{.FRAMEWORK}}"
       OUTPUT: "{{.OUTPUT}}"
+      DEST: "{{.DEST}}"
       DESCRIPTION: "{{.DESCRIPTION}}"
       SETUP: '{{.SETUP | default "true"}}'
+      TEMPLATE: "{{.TEMPLATE}}"
     cmds:
       - ./scripts/create-app.sh
 
@@ -36,3 +41,10 @@ tasks:
       FRAMEWORK: "{{.FRAMEWORK}}"
     cmds:
       - ./scripts/test-template.sh
+
+  install-skill:
+    desc: Install the /create-app Claude Code skill for every project (~/.claude/skills)
+    cmds:
+      - mkdir -p "$HOME/.claude/skills/create-app"
+      - cp .claude/skills/create-app/SKILL.md "$HOME/.claude/skills/create-app/SKILL.md"
+      - echo "Installed → $HOME/.claude/skills/create-app/SKILL.md"

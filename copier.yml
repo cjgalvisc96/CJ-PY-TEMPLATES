@@ -1,17 +1,39 @@
 # Questionnaire for the modular-monolith app template.
-# Normally driven by `task create-app APP=<name> FRAMEWORK=<framework>`;
-# running `copier copy . <dest>` directly prompts for the same answers.
+# Driven by `task create-app APP=<name> FRAMEWORK=<framework>` or the /create-app
+# skill; running `copier copy --trust <this repo> <dest>` prompts for the same answers.
 
-_min_copier_version: "9.4.0"
+_min_copier_version: "9.5.0"
 _subdirectory: template
 _templates_suffix: .jinja
 _answers_file: .copier-answers.yml
 
-# Import order and line wrapping depend on the package name, so the rendered code
-# is normalised with ruff after every copy/update (this is why --trust is needed).
+# Post-render steps (this is why --trust is needed). They run for plain
+# `copier copy` too, so the template works from any machine without a checkout:
+#
+#   uvx copier copy --trust gh:cjgalvisc96/CJ-PY-TEMPLATES ./my-app
+#
+# Export SETUP=false to only render the files.
 _tasks:
+  # Import order and line wrapping depend on the package name, so the rendered
+  # code is normalised after every copy/update.
   - "uvx ruff check --fix-only --select I --quiet ."
   - "uvx ruff format --quiet ."
+  # First-time bootstrap: dependencies and a local .env.
+  - command: >-
+      if [ "${SETUP:-true}" != false ]; then
+      uv sync --quiet && { [ -f .env ] || cp .env.example .env; };
+      fi
+    when: "{{ _copier_operation == 'copy' }}"
+  # A baseline commit is what lets `copier update` pull template changes later.
+  # Only when the destination is not already inside a git repository: an existing
+  # repository (e.g. a fresh clone) is left for its owner to commit.
+  - command: >-
+      if [ "${SETUP:-true}" != false ] && ! git rev-parse --git-dir >/dev/null 2>&1; then
+      git init --quiet --initial-branch=main && git add --all &&
+      { git commit --quiet --message "chore: scaffold {{ app_name }} from the {{ framework }} template"
+      || echo "First commit skipped: configure git user.name/user.email, then commit." >&2; };
+      fi
+    when: "{{ _copier_operation == 'copy' }}"
 
 _message_after_copy: |
   Project "{{ app_name }}" ({{ framework_title }}) generated in {{ _copier_conf.dst_path }}
