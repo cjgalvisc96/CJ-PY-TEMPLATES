@@ -1,10 +1,41 @@
+{%- set complete = observability == 'complete' -%}
+{%- set pooled = db_family == 'sql' and framework != 'flask' -%}
+{%- if complete %}
+"""OpenTelemetry: traces, metrics and logs over OTLP — off unless OBSERVABILITY_ENABLE is set."""
+{%- else %}
 """OpenTelemetry: traces and metrics exported over OTLP — off unless OBSERVABILITY_ENABLE is set."""
+{%- endif %}
 
-from typing import TYPE_CHECKING
+{% if complete -%}
+import logging
+{% endif -%}
+{% if framework != 'fastapi' -%}
+import os
+{% endif -%}
+from typing import TYPE_CHECKING{{ ', Any' if complete and db_family == 'dynamo' }}
 
 from opentelemetry import metrics, trace
+{%- if complete %}
+from opentelemetry.exporter.otlp.proto.grpc.log_exporter import OTLPLogExporter
+{%- endif %}
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+{%- if complete %}
+{%- if db_family == 'sql' %}
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+{%- elif db_family == 'mongo' %}
+from opentelemetry.instrumentation.pymongo import PymongoInstrumentor
+{%- else %}
+from opentelemetry.instrumentation.aiohttp_client import AioHttpClientInstrumentor
+{%- endif %}
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
+from opentelemetry.logs import set_logger_provider
+{%- if pooled %}
+from opentelemetry.metrics import Observation
+{%- endif %}
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+{%- endif %}
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
@@ -12,13 +43,20 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 if TYPE_CHECKING:
+{%- if complete and db_family == 'sql' %}
+    from sqlalchemy.ext.asyncio import AsyncEngine
+{% endif %}
     from {{ module_name }}.core.config import Settings
 
 
-def configure_telemetry(settings: Settings) -> bool:
-    """Install the global tracer and meter providers; return whether telemetry is on."""
+def configure_telemetry(settings: Settings{{ ', engine: AsyncEngine' if complete and db_family == 'sql' }}) -> bool:
+    """Install the global telemetry providers; return whether telemetry is on."""
     if not settings.observability_enable:
         return False
+{%- if framework != 'fastapi' %}
+    # HTTP spans and metrics in the stable semantic conventions, which the dashboards query.
+    os.environ.setdefault("OTEL_SEMCONV_STABILITY_OPT_IN", "http")
+{%- endif %}
     endpoint = settings.otel_exporter_otlp_endpoint
     resource = Resource.create(
         {"service.name": settings.app_name, "deployment.environment": settings.owner}
@@ -30,4 +68,43 @@ def configure_telemetry(settings: Settings) -> bool:
 
     reader = PeriodicExportingMetricReader(OTLPMetricExporter(endpoint=endpoint))
     metrics.set_meter_provider(MeterProvider(resource=resource, metric_readers=[reader]))
+{%- if complete %}
+
+    # Logs: what the app logs at INFO and above is also exported, tagged with its trace.
+    logger_provider = LoggerProvider(resource=resource)
+    logger_provider.add_log_record_processor(
+        BatchLogRecordProcessor(OTLPLogExporter(endpoint=endpoint))
+    )
+    set_logger_provider(logger_provider)
+    handler = LoggingHandler(level=logging.INFO, logger_provider=logger_provider)
+    handler.addFilter(lambda record: not record.name.startswith("opentelemetry"))  # not its own
+    logging.getLogger().addHandler(handler)
+
+    # Database: one client span per {{ 'statement' if db_family == 'sql' else 'operation' }}, inside the request's trace.
+{%- if db_family == 'sql' %}
+    SQLAlchemyInstrumentor().instrument(engine=engine.sync_engine)
+{%- if pooled %}
+    # The instrumentation reports used and idle connections; this adds the pool's limit.
+    limit = settings.db_pool_size + settings.db_pool_max_overflow
+    metrics.get_meter(__name__).create_observable_gauge(
+        "db.client.connections.max", callbacks=[lambda _: [Observation(limit)]]
+    )
+{%- endif %}
+{%- elif db_family == 'mongo' %}
+    PymongoInstrumentor().instrument()
+{%- else %}
+    AioHttpClientInstrumentor().instrument(request_hook=_name_dynamodb_span)
+{%- endif %}
+{%- endif %}
     return True
+{%- if complete and db_family == 'dynamo' %}
+
+
+def _name_dynamodb_span(span: Any, params: Any) -> None:
+    """aioboto3 talks HTTP: name each span after its DynamoDB operation instead of ``POST``."""
+    operation = params.headers.get("X-Amz-Target", "").rpartition(".")[2]
+    if operation:
+        span.update_name(f"DynamoDB.{operation}")
+        span.set_attribute("db.system", "dynamodb")
+        span.set_attribute("db.operation", operation)
+{%- endif %}

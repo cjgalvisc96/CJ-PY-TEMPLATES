@@ -30,7 +30,13 @@ def create_app(
         await container.shared.database().dispose()
 
     app = FastAPI(
-        title=settings.app_name, version=__version__, debug=settings.debug, lifespan=lifespan
+        title=settings.app_name,
+        version=__version__,
+        debug=settings.debug,
+        lifespan=lifespan,
+        # FastAPI traces and measures its own requests once telemetry is configured
+        # (core/telemetry.py); health checks would only flood the traces.
+        telemetry={"exclude": lambda scope: scope.get("path") == "/health"},
     )
     app.state.container = container
     app.add_middleware(

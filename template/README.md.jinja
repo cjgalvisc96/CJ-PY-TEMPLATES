@@ -57,7 +57,7 @@ src/{{ module_name }}/
 └── presentation/api/      # {{ framework_title }}: the only place the web framework is imported
 tests/                     # unit (fakes) · integration (database + real HTTP) · architecture
 docs/                      # the documentation site (task docs:serve)
-observability/             # local OpenTelemetry Collector, Tempo, Prometheus, Grafana
+observability/             # local OpenTelemetry Collector, Tempo, {{ 'Loki, ' if observability == 'complete' }}Prometheus, Grafana
 ```
 
 ## Documentation
@@ -67,7 +67,7 @@ architecture and its rules, development workflow, and operations (containers, da
 configuration, observability).
 
 Observability is off by default; set `OBSERVABILITY_ENABLE=true` and run
-`task observability:up` to get traces and metrics in Grafana.
+`task {{ container }}:up` to get {{ 'traces, metrics, logs and dashboards' if observability == 'complete' else 'traces and metrics' }} in Grafana.
 {%- if framework == 'flask' %}
 
 ## Flask and async

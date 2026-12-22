@@ -131,13 +131,15 @@ tasks:
     desc: "Build and start the local stack: {{ db_title }} and the API (hot reload)"
     deps: [{{ container }}:_check]
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait db app"
-      # With OBSERVABILITY_ENABLE=true the API exports telemetry, so its collector must be up too.
+      # With OBSERVABILITY_ENABLE=true the API exports telemetry, so its collector starts
+      # before it (the database goes first only to create the network they share).
       - |
         if [ "$(printf '%s' "$OBSERVABILITY_ENABLE" | tr '[:upper:]' '[:lower:]')" = "true" ]; then
+          {% raw %}{{.COMPOSE}}{% endraw %} up -d db
           {% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml up -d
           echo "Observability is on → Grafana http://localhost:${HOST_GRAFANA_PORT:-3000}"
         fi
+      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait db app"
       - echo "API is up → http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}  (logs — task {{ container }}:logs)"
 
   {{ container }}:down:
@@ -240,7 +242,7 @@ tasks:
 
   # --- Observability -----------------------------------------------------------
   observability:up:
-    desc: Start the OpenTelemetry Collector, Tempo, Prometheus and Grafana (http://localhost:3000)
+    desc: Start the OpenTelemetry Collector, Tempo, {{ 'Loki, ' if observability == 'complete' }}Prometheus and Grafana (http://localhost:3000)
     deps: [{{ container }}:_check]
     cmds:
       - "{% raw %}{{.COMPOSE}}{% endraw %} -f observability/compose.yml up -d"

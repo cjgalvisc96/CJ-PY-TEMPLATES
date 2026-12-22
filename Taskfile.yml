@@ -25,6 +25,8 @@ tasks:
       DB_NAME         database name (default: APP with underscores; unused by dynamo)
       CONTAINER       docker | podman: engine used by the local stack (default: docker)
       OWNER           local | dev | prod: the environment (default: local)
+      OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
+                      logs, /metrics and more dashboards (default: simple)
       OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
       DEST            exact project directory instead, e.g. a freshly cloned empty repository
       DESCRIPTION     one-line project description
@@ -40,6 +42,7 @@ tasks:
       DB_NAME: "{{.DB_NAME}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
+      OBSERVABILITY: "{{.OBSERVABILITY}}"
       OUTPUT: "{{.OUTPUT}}"
       DEST: "{{.DEST}}"
       DESCRIPTION: "{{.DESCRIPTION}}"
@@ -58,6 +61,7 @@ tasks:
       DB_NAME: "{{.DB_NAME}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
+      OBSERVABILITY: "{{.OBSERVABILITY}}"
     cmds:
       - ./scripts/test-template.sh
 

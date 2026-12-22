@@ -4,6 +4,7 @@
 #   task test                      every framework
 #   task test FRAMEWORK=flask      just one
 #   task test PYTHON_VERSION=3.14  on another Python version
+#   task test OBSERVABILITY=complete   with the complete observability setup
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,6 +21,6 @@ for framework in "${frameworks[@]}"; do
   # app, so they must not leak into its test run.
   (cd "$workdir/demo-$framework" &&
     env -u APP -u FRAMEWORK -u PYTHON_VERSION -u GIT_REPO -u DB -u DB_NAME -u CONTAINER \
-      -u OWNER -u OUTPUT -u DEST -u DESCRIPTION -u SETUP -u TEMPLATE task check:all)
+      -u OWNER -u OBSERVABILITY -u OUTPUT -u DEST -u DESCRIPTION -u SETUP -u TEMPLATE task check:all)
 done
 echo "All generated projects pass their quality gate: ${frameworks[*]}"

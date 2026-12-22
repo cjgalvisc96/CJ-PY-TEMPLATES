@@ -9,7 +9,7 @@ authors = [{ name = "{{ author_name }}"{% if author_email %}, email = "{{ author
 {%- endif %}
 dependencies = [
 {%- if framework == 'fastapi' %}
-    "fastapi>=0.115",
+    "fastapi>=0.168",  # built-in OpenTelemetry (FastAPI(telemetry=...))
     "uvicorn[standard]>=0.30",
 {%- elif framework == 'flask' %}
     "flask[async]>=3.1",
@@ -35,9 +35,16 @@ dependencies = [
 {%- elif db == 'dynamo' %}
     "aioboto3>=13.0",
 {%- endif %}
-    "opentelemetry-sdk>=1.30",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.30",
-    "opentelemetry-instrumentation-{{ 'wsgi' if framework == 'flask' else 'asgi' }}>=0.51b0",
+    "opentelemetry-sdk>=1.46",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46",
+{%- if framework != 'fastapi' %}
+    "opentelemetry-instrumentation-{{ 'wsgi' if framework == 'flask' else 'asgi' }}>=0.67b0",
+{%- endif %}
+{%- if observability == 'complete' %}
+    "opentelemetry-instrumentation-logging>=0.67b0",
+    "opentelemetry-instrumentation-{{ {'sql': 'sqlalchemy', 'mongo': 'pymongo', 'dynamo': 'aiohttp-client'}[db_family] }}>=0.67b0",
+    "prometheus-client>=0.20",
+{%- endif %}
 ]
 
 [project.scripts]

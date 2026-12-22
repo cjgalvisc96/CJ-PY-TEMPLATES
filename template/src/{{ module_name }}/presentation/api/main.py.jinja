@@ -1,31 +1,59 @@
+{%- set complete = observability == 'complete' -%}
+{%- set engine = ', container.shared.database().engine' if complete and db_family == 'sql' else '' -%}
 """{{ 'WSGI' if framework == 'flask' else 'ASGI' }} entrypoint for the HTTP API."""
 
 import os
-
-{% if framework == 'flask' -%}
+{% if framework == 'flask' %}
 from opentelemetry.instrumentation.wsgi import OpenTelemetryMiddleware
-{%- else -%}
+{% elif framework != 'fastapi' %}
 from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
-{%- endif %}
-
+{% endif %}
 from {{ module_name }}.core.config import get_settings
+{%- if engine %}
+from {{ module_name }}.core.container import build_container
+{%- endif %}
 from {{ module_name }}.core.logging import configure_logging
 from {{ module_name }}.core.telemetry import configure_telemetry
 from {{ module_name }}.presentation.api.app import create_app
+{%- if complete %}
+from {{ module_name }}.presentation.api.metrics import PrometheusMiddleware
+{%- endif %}
 
 _APP_PATH = "{{ module_name }}.presentation.api.main:app"
 
 settings = get_settings()
 configure_logging(settings.log_level)
 
+{% if engine -%}
+container = build_container(settings)
+app = create_app(settings=settings, container=container)
+{%- else -%}
 app = create_app(settings=settings)
-if configure_telemetry(settings):
+{%- endif %}
+{%- if framework == 'fastapi' %}
+# FastAPI traces and measures its own requests as soon as telemetry is configured.
+configure_telemetry(settings{{ engine }})
+{%- else %}
+if configure_telemetry(settings{{ engine }}):
     # One span and one set of HTTP metrics per request.
 {%- if framework == 'flask' %}
-    app.wsgi_app = OpenTelemetryMiddleware(app.wsgi_app)  # type: ignore[method-assign]
+    # /health is left out: the container health check would flood the traces.
+    plain, traced = app.wsgi_app, OpenTelemetryMiddleware(app.wsgi_app)
+    app.wsgi_app = lambda environ, start_response: (  # type: ignore[method-assign]
+        plain if environ.get("PATH_INFO") == "/health" else traced
+    )(environ, start_response)
 {%- else %}
     # /health is left out: the container health check would flood the traces.
-    app = OpenTelemetryMiddleware(app, excluded_urls="health")
+    app = OpenTelemetryMiddleware(app, excluded_urls="health", exclude_spans=["send", "receive"])
+{%- endif %}
+{%- endif %}
+{%- if complete %}
+# Outermost, so scraping /metrics is neither traced nor counted.
+{%- if framework == 'flask' %}
+app.wsgi_app = PrometheusMiddleware(app.wsgi_app)  # type: ignore[method-assign]
+{%- else %}
+app = PrometheusMiddleware(app)
+{%- endif %}
 {%- endif %}
 
 
