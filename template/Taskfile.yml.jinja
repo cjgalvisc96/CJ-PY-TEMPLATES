@@ -14,7 +14,8 @@ vars:
   OBS_COMPOSE: '{% raw %}{{.COMPOSE}} -f observability/compose.yml{% endraw %}'
 {%- endif %}
 {%- if migrations == 'atlas' %}
-  ATLAS_IMAGE: "docker.io/arigaio/atlas:latest"
+  # The Community edition (Apache 2.0).
+  ATLAS_IMAGE: "docker.io/arigaio/atlas:latest-community"
   # Expanded by the shell from .env when a task runs.
   ATLAS_URL: "postgres://$DB_USER:$DB_PASSWORD@db:5432/$DB_NAME?sslmode=disable"
 {%- endif %}
@@ -185,7 +186,48 @@ tasks:
     cmds:
       - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} down -v --remove-orphans 2>/dev/null || true"
       - "{% raw %}{{.COMPOSE}}{% endraw %} down -v --remove-orphans --rmi local"
-{%- if migrations == 'atlas' %}
+{%- if migrations == 'alembic' %}
+
+  # --- Migrations (Alembic) ----------------------------------------------------
+  # Every command runs in the `migrate` container, next to the database.
+  alembic:migrate:
+    desc: Apply pending migrations to the running database
+    deps: [{{ container }}:_check]
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate"
+
+  alembic:status:
+    desc: Show the migration history and where the running database is
+    deps: [{{ container }}:_check]
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic history --indicate-current"
+
+  alembic:diff:
+    desc: Generate a migration from the SQLAlchemy models (NAME=add_something)
+    deps: [{{ container }}:_check]
+    requires:
+      vars: [NAME]
+    cmds:
+      # Autogenerate compares the models with the database, so it is migrated first.
+      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate"
+      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision --autogenerate -m "{% raw %}{{.NAME}}{% endraw %}"'
+      - echo "Review the new file under migrations/versions/ before committing."
+
+  alembic:new:
+    desc: Create a new empty migration to hand-write (NAME=add_something)
+    deps: [{{ container }}:_check]
+    requires:
+      vars: [NAME]
+    cmds:
+      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision -m "{% raw %}{{.NAME}}{% endraw %}"'
+      - echo "Edit the new file under migrations/versions/, then run — task alembic:migrate"
+
+  alembic:downgrade:
+    desc: Undo the last applied migration
+    deps: [{{ container }}:_check]
+    cmds:
+      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic downgrade -1"
+{%- elif migrations == 'atlas' %}
 
   # --- Migrations (Atlas) ------------------------------------------------------
   atlas:migrate:

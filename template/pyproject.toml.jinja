@@ -30,6 +30,9 @@ dependencies = [
 {%- endif %}
 {%- if db == 'postgres' %}
     "asyncpg>=0.29",
+{%- if migrations == 'alembic' %}
+    "alembic>=1.13",
+{%- endif %}
 {%- elif db == 'mongo' %}
     "pymongo>=4.13",
 {%- elif db == 'dynamo' %}

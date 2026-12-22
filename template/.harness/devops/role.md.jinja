@@ -7,8 +7,11 @@ Own the delivery path: the container image, the local stack, schema migrations, 
 ## Responsibilities
 
 - Maintain the multi-stage `{{ container_file }}` (`dev` with hot reload, lean non-root `prod`) and
-  `{{ compose_file }}` ({{ db_title }}{{ {'atlas': ' → Atlas migrations', 'init': ' → table creation', 'none': ''}[migrations] }} → API), run with {{ container }}.
-{%- if migrations == 'atlas' %}
+  `{{ compose_file }}` ({{ db_title }}{{ {'alembic': ' → Alembic migrations', 'atlas': ' → Atlas migrations', 'init': ' → table creation', 'none': ''}[migrations] }} → API), run with {{ container }}.
+{%- if migrations == 'alembic' %}
+- Own schema migrations: Alembic revisions under `migrations/versions/`
+  (`task alembic:diff`, `task alembic:new`, `task alembic:migrate`, `task alembic:downgrade`).
+{%- elif migrations == 'atlas' %}
 - Own schema migrations: versioned SQL under `migrations/versions/`, checksummed in `atlas.sum`
   (`task atlas:diff`, `task atlas:new`, `task atlas:hash`, `task atlas:migrate`).
 {%- elif migrations == 'init' %}

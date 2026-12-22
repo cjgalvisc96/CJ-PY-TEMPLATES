@@ -1,5 +1,5 @@
 {%- set net = app_name ~ '-net' -%}
-{%- set steps = {'atlas': 'Atlas migrations -> ', 'init': 'table creation -> ', 'none': ''}[migrations] -%}
+{%- set steps = {'alembic': 'Alembic migrations -> ', 'atlas': 'Atlas migrations -> ', 'init': 'table creation -> ', 'none': ''}[migrations] -%}
 # Local stack: {{ db_title }} -> {{ steps }}API (hot reload).
 # Bring it up with `task {{ container }}:up`.
 name: {{ app_name }}
@@ -42,7 +42,10 @@ services:
     volumes:
       - ./src:/app/src
     depends_on:
-{%- if migrations == 'atlas' %}
+{%- if migrations == 'alembic' %}
+      migrate:
+        condition: service_completed_successfully
+{%- elif migrations == 'atlas' %}
       atlas:
         condition: service_completed_successfully
 {%- elif migrations == 'init' %}
@@ -103,11 +106,36 @@ services:
       timeout: 3s
       retries: 20
 {%- endif %}
-{%- if migrations == 'atlas' %}
+{%- if migrations == 'alembic' %}
+
+  # One-shot: applies the Alembic revisions in migrations/versions/ before the API starts.
+  # The alembic:* tasks run their commands in this same container.
+  migrate:
+    build:
+      context: .
+      dockerfile: {{ container_file }}
+      target: dev
+    image: local/{{ app_name }}:dev
+    container_name: {{ app_name }}-migrate
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "{{ db_port }}"
+    volumes:
+      - ./src:/app/src
+      - ./migrations:/app/migrations
+      - ./alembic.ini:/app/alembic.ini:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [{{ net }}]
+    restart: "no"
+{%- elif migrations == 'atlas' %}
 
   # One-shot: applies migrations/versions/*.sql before the API starts.
   atlas:
-    image: docker.io/arigaio/atlas:latest
+    image: docker.io/arigaio/atlas:latest-community
     container_name: {{ app_name }}-atlas
     command: >-
       migrate apply

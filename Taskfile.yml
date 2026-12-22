@@ -23,6 +23,7 @@ tasks:
       GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
       DB              postgres | mongo | dynamo (default: postgres)
       DB_NAME         database name (default: APP with underscores; unused by dynamo)
+      DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
       CONTAINER       docker | podman: engine used by the local stack (default: docker)
       OWNER           local | dev | prod: the environment (default: local)
       OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
@@ -41,6 +42,7 @@ tasks:
       GIT_REPO: "{{.GIT_REPO}}"
       DB: "{{.DB}}"
       DB_NAME: "{{.DB_NAME}}"
+      DB_MIGRATION: "{{.DB_MIGRATION}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
       OBSERVABILITY: "{{.OBSERVABILITY}}"
@@ -61,6 +63,7 @@ tasks:
       GIT_REPO: "{{.GIT_REPO}}"
       DB: "{{.DB}}"
       DB_NAME: "{{.DB_NAME}}"
+      DB_MIGRATION: "{{.DB_MIGRATION}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
       OBSERVABILITY: "{{.OBSERVABILITY}}"

@@ -61,7 +61,10 @@ contexts/<name>/
 
 ### 3. Schema
 
-{% if migrations == 'atlas' -%}
+{% if migrations == 'alembic' -%}
+`task alembic:diff NAME=add_<name>` generates the migration from the new model; review it
+before committing. (To hand-write one instead: `task alembic:new`.)
+{%- elif migrations == 'atlas' -%}
 `task atlas:diff NAME=add_<name>` generates the SQL migration from the new model; review it
 before committing. (To hand-write one instead: `task atlas:new`, then `task atlas:hash`.)
 {%- elif migrations == 'init' -%}

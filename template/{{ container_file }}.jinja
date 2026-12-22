@@ -16,6 +16,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-default-groups --no-install-project
 COPY README.md ./
 COPY src ./src
+{%- if migrations == 'alembic' %}
+COPY alembic.ini ./
+COPY migrations ./migrations
+{%- endif %}
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-default-groups
 

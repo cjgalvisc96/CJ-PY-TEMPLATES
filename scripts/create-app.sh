@@ -5,6 +5,7 @@
 #   task create-app APP=my-app [FRAMEWORK=fastapi|flask|falcon|litestar]
 #
 # Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=<database>
+#           DB_MIGRATION=alembic|atlas
 #           CONTAINER=docker|podman  OWNER=local|dev|prod  OBSERVABILITY=simple|complete
 #           OBSERVABILITY_ENGINE=datadog|grafana
 #           OUTPUT=<parent dir> | DEST=<project dir>
@@ -27,6 +28,7 @@ owner="$(printf '%s' "${OWNER:-}" | tr '[:upper:]' '[:lower:]')"
 observability="$(printf '%s' "${OBSERVABILITY:-}" | tr '[:upper:]' '[:lower:]')"
 observability_engine="$(printf '%s' "${OBSERVABILITY_ENGINE:-}" | tr '[:upper:]' '[:lower:]')"
 db_name="${DB_NAME:-}"
+db_migration="$(printf '%s' "${DB_MIGRATION:-}" | tr '[:upper:]' '[:lower:]')"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -36,6 +38,7 @@ usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<version>]
                        [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>]
+                       [DB_MIGRATION=alembic|atlas]
                        [CONTAINER=docker|podman] [OWNER=local|dev|prod]
                        [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana]
                        [OUTPUT=<dir> | DEST=<dir>]
@@ -47,6 +50,7 @@ Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<versi
   GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
   DB              postgres | mongo | dynamo (default: postgres)
   DB_NAME         Database name (default: APP with underscores; unused by dynamo)
+  DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           local | dev | prod: the environment (default: local)
   OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
@@ -82,6 +86,10 @@ case "$db" in
   mongodb) db=mongo ;;
   dynamodb) db=dynamo ;;
   *) die "unknown DB '$db' (choose one of: postgres, mongo, dynamo)" ;;
+esac
+case "$db_migration" in
+  ""|alembic|atlas) ;;
+  *) die "unknown DB_MIGRATION '$db_migration' (choose one of: alembic, atlas)" ;;
 esac
 case "$owner" in
   ""|local|dev|prod) ;;
@@ -136,6 +144,7 @@ answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$observability" ] || answers+=(-d "observability=$observability")
 [ -z "$observability_engine" ] || answers+=(-d "observability_engine=$observability_engine")
 [ -z "$db_name" ] || answers+=(-d "db_name=$db_name")
+[ -z "$db_migration" ] || answers+=(-d "db_migration=$db_migration")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")
@@ -152,5 +161,5 @@ echo "Next:"
 echo "  cd $dest"
 [ "$SETUP" != false ] || echo "  task env:create   # install dependencies and seed .env"
 echo "  task check:all    # lint, types, dead code, tests + coverage, architecture"
-echo "  task docker:up    # PostgreSQL + migrations + API on http://localhost:8000"
+echo "  task ${container:-docker}:up    # the database and the API on http://localhost:8000"
 echo "  task help"

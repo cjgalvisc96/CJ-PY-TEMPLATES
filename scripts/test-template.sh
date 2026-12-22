@@ -6,6 +6,7 @@
 #   task test PYTHON_VERSION=3.14  on another Python version
 #   task test OBSERVABILITY=simple     with the simple observability setup
 #   task test OBSERVABILITY_ENGINE=grafana   with the Grafana stack instead of Datadog
+#   task test DB_MIGRATION=atlas       with Atlas migrations instead of Alembic
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,7 +22,7 @@ for framework in "${frameworks[@]}"; do
   # The generator's variables (OWNER, DB_NAME...) are also settings of the generated
   # app, so they must not leak into its test run.
   (cd "$workdir/demo-$framework" &&
-    env -u APP -u FRAMEWORK -u PYTHON_VERSION -u GIT_REPO -u DB -u DB_NAME -u CONTAINER \
+    env -u APP -u FRAMEWORK -u PYTHON_VERSION -u GIT_REPO -u DB -u DB_NAME -u DB_MIGRATION -u CONTAINER \
       -u OWNER -u OBSERVABILITY -u OBSERVABILITY_ENGINE -u OUTPUT -u DEST -u DESCRIPTION -u SETUP -u TEMPLATE task check:all)
 done
 echo "All generated projects pass their quality gate: ${frameworks[*]}"
