@@ -1,0 +1,41 @@
+"""{{ 'WSGI' if framework == 'flask' else 'ASGI' }} entrypoint for the HTTP API."""
+
+import os
+
+from {{ module_name }}.core.config import get_settings
+from {{ module_name }}.core.logging import configure_logging
+from {{ module_name }}.presentation.api.app import create_app
+
+_APP_PATH = "{{ module_name }}.presentation.api.main:app"
+
+settings = get_settings()
+configure_logging(settings.log_level)
+
+app = create_app(settings=settings)
+
+
+def main() -> None:
+    """Console-script entry point (``{{ app_name }}-api``): serve the API."""
+    port = int(os.environ.get("API_PORT", "8000"))
+    reload = os.environ.get("API_RELOAD", "").lower() in {"1", "true", "yes", "on"}
+{%- if framework == 'flask' %}
+    if reload:
+        app.run(host="0.0.0.0", port=port, use_reloader=True)
+        return
+    workers = os.environ.get("API_WORKERS", "2")
+    os.execvp("gunicorn", ["gunicorn", "--bind", f"0.0.0.0:{port}", "--workers", workers, _APP_PATH])
+{%- else %}
+    import uvicorn
+
+    uvicorn.run(
+        _APP_PATH,
+        host="0.0.0.0",
+        port=port,
+        reload=reload,
+        reload_dirs=["src"] if reload else None,
+    )
+{%- endif %}
+
+
+if __name__ == "__main__":
+    main()

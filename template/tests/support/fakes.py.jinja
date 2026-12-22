@@ -1,0 +1,49 @@
+"""In-memory fakes implementing the domain ports.
+
+Unit tests for the application layer use these — no DB, no web framework.
+"""
+
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.items.domain.repositories.item_repository import ItemRepository
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from {{ module_name }}.contexts.items.domain.entities.item import Item
+    from {{ module_name }}.contexts.items.domain.value_objects.item_id import ItemId
+    from {{ module_name }}.contexts.shared.domain.events.base import DomainEvent
+
+
+class FakeEventPublisher:
+    def __init__(self) -> None:
+        self.published: list[DomainEvent] = []
+
+    async def publish(self, event: DomainEvent) -> None:
+        self.published.append(event)
+
+    async def publish_all(self, events: list[DomainEvent]) -> None:
+        self.published.extend(events)
+
+
+class FakeItemRepository(ItemRepository):
+    def __init__(self) -> None:
+        self._store: dict[UUID, Item] = {}
+
+    async def add(self, item: Item) -> None:
+        self._store[item.id.value] = item
+
+    async def get(self, item_id: ItemId) -> Item | None:
+        return self._store.get(item_id.value)
+
+    async def list(self, *, limit: int = 50, offset: int = 0) -> list[Item]:
+        return list(self._store.values())[offset : offset + limit]
+
+    async def count(self) -> int:
+        return len(self._store)
+
+    async def update(self, item: Item) -> None:
+        self._store[item.id.value] = item
+
+    async def delete(self, item_id: ItemId) -> None:
+        self._store.pop(item_id.value, None)

@@ -1,0 +1,30 @@
+"""Translates domain and validation exceptions into HTTP responses at the transport boundary."""
+
+from typing import TYPE_CHECKING, Any
+
+from pydantic import ValidationError
+
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
+from {{ module_name }}.presentation.api.errors import to_http_error
+
+if TYPE_CHECKING:
+    from falcon.asgi import App, Request, Response
+
+
+async def _handle_domain_error(
+    req: Request, resp: Response, exc: DomainError, params: dict[str, Any], **_: Any
+) -> None:
+    resp.status, resp.media = to_http_error(exc)
+
+
+async def _handle_validation_error(
+    req: Request, resp: Response, exc: ValidationError, params: dict[str, Any], **_: Any
+) -> None:
+    detail = exc.errors(include_url=False, include_context=False, include_input=False)
+    resp.status = 422
+    resp.media = {"error": "ValidationError", "detail": detail}
+
+
+def register_error_handlers(app: App) -> None:
+    app.add_error_handler(DomainError, _handle_domain_error)
+    app.add_error_handler(ValidationError, _handle_validation_error)

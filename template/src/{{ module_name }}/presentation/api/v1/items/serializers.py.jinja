@@ -1,0 +1,35 @@
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from {{ module_name }}.contexts.items.application.dto.item_dto import (
+    CreateItemInput,
+    ItemOutput,
+    UpdateItemInput,
+)
+
+
+class CreateItemRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = ""
+
+    def to_input(self) -> CreateItemInput:
+        return CreateItemInput(name=self.name, description=self.description)
+
+
+class UpdateItemRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+
+    def to_input(self) -> UpdateItemInput:
+        return UpdateItemInput(name=self.name, description=self.description)
+
+
+class ItemResponse(BaseModel):
+    id: UUID
+    name: str
+    description: str
+
+    @classmethod
+    def from_output(cls, dto: ItemOutput) -> ItemResponse:
+        return cls.model_validate(dto, from_attributes=True)

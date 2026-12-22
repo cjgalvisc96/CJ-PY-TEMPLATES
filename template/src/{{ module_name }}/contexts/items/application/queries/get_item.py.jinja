@@ -1,0 +1,21 @@
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.items.application.dto.item_dto import ItemOutput
+from {{ module_name }}.contexts.items.domain.exceptions import ItemNotFoundError
+from {{ module_name }}.contexts.items.domain.value_objects.item_id import ItemId
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from {{ module_name }}.contexts.items.domain.repositories.item_repository import ItemRepository
+
+
+class GetItemQuery:
+    def __init__(self, repository: ItemRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, item_id: UUID) -> ItemOutput:
+        item = await self._repository.get(ItemId(item_id))
+        if item is None:
+            raise ItemNotFoundError(item_id)
+        return ItemOutput.from_entity(item)

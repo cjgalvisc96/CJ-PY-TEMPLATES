@@ -1,0 +1,196 @@
+version: "3"
+
+vars:
+  PY: "uv run"
+  SRC: "src/{{ module_name }}"
+  PROJECT: "{{ app_name }}"
+  API_CMD: "{{ app_name }}-api"
+  COMPOSE: "docker compose"
+  ATLAS_IMAGE: '{% raw %}{{.ATLAS_IMAGE | default "arigaio/atlas:latest"}}{% endraw %}'
+  DB_URL: '{% raw %}{{.DB_URL | default "{% endraw %}postgres://{{ module_name }}:changeme@db:5432/{{ module_name }}?sslmode=disable{% raw %}"}}{% endraw %}'
+{% raw %}  ATLAS_NET: "{{.PROJECT}}-net"
+  HOST_API_PORT: '{{.HOST_API_PORT | default "8000"}}'
+
+env:
+  PYTHONPATH: "src"
+
+dotenv: [".env"]
+
+silent: true
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task: help
+
+  help:
+    desc: List available tasks
+    cmds:
+      - task --list-all
+
+  env:create:
+    desc: Bootstrap the virtualenv, sync all dependency groups (uv), and seed .env
+    preconditions:
+      - sh: command -v uv
+        msg: "uv not found. Install: https://docs.astral.sh/uv/getting-started/installation/"
+    cmds:
+      - uv sync
+      - "[ -f .env ] || cp .env.example .env"
+
+  run:
+    desc: Run the API on the host with hot reload (needs a reachable database — see .env)
+    env:
+      API_RELOAD: "1"
+      DB_HOST: localhost
+    cmds:
+      - "{{.PY}} {{.API_CMD}}"
+
+  check:linter:
+    desc: Run ruff (lint + import sort) and verify formatting
+    cmds:
+      - "{{.PY}} ruff check {{.SRC}} tests"
+      - "{{.PY}} ruff format --check {{.SRC}} tests"
+
+  check:types:
+    desc: Static type checking with pyright
+    cmds:
+      - "{{.PY}} pyright"
+
+  check:deadcode:
+    desc: Detect dead code with vulture
+    cmds:
+      - "{{.PY}} vulture"
+
+  check:architecture:
+    desc: Enforce DDD layer + bounded-context boundaries via import-linter
+    cmds:
+      - "{{.PY}} lint-imports"
+
+  check:quality:
+    desc: Full quality gate — lint, types, dead code, coverage threshold
+    cmds:
+      - task: check:linter
+      - task: check:types
+      - task: check:deadcode
+      - task: test:coverage
+
+  check:all:
+    desc: Run every gate — quality + architecture
+    cmds:
+      - task: check:quality
+      - task: check:architecture
+
+  fix:linter:
+    desc: Auto-fix lint issues and format code (ruff)
+    cmds:
+      - "{{.PY}} ruff check --fix {{.SRC}} tests"
+      - "{{.PY}} ruff format {{.SRC}} tests"
+
+  test:unit:
+    desc: Run the unit test suite
+    cmds:
+      - "{{.PY}} pytest tests/unit"
+
+  test:integration:
+    desc: Run the integration suite (repositories + HTTP API against SQLite)
+    cmds:
+      - "{{.PY}} pytest tests/integration"
+
+  test:all:
+    desc: Run the entire test suite (unit + integration + architecture)
+    cmds:
+      - "{{.PY}} pytest"
+
+  test:coverage:
+    desc: Run unit + integration with coverage (threshold enforced in pyproject.toml)
+    cmds:
+      - "{{.PY}} pytest tests/unit tests/integration --cov --cov-report=term-missing"
+
+  clean:cache:
+    desc: Remove the venv and all Python/tooling caches
+    cmds:
+      - rm -rf .venv .pytest_cache .ruff_cache .import_linter_cache .coverage coverage.xml htmlcov 2>/dev/null || true
+      - find . -type d -name __pycache__ -not -path './.git/*' -prune -exec rm -rf {} + 2>/dev/null || true
+
+  docker:_check:
+    internal: true
+    preconditions:
+      - sh: command -v docker
+        msg: "Docker not found. Install: https://docs.docker.com/engine/install/"
+    cmds:
+      - "[ -f .env ] || cp .env.example .env"
+
+  docker:up:
+    desc: "Build and start the local stack: PostgreSQL → Atlas migrations → API (hot reload)"
+    deps: [docker:_check]
+    cmds:
+      - "{{.COMPOSE}} up -d --build --wait db app"
+      - echo "API is up → http://localhost:{{.HOST_API_PORT}}  (logs — task docker:logs)"
+
+  docker:down:
+    desc: Stop and remove the containers (keeps the database volume)
+    cmds:
+      - "{{.COMPOSE}} down"
+
+  docker:logs:
+    desc: Tail logs from all services
+    cmds:
+      - "{{.COMPOSE}} logs -f"
+
+  docker:shell:
+    desc: Open a shell in the running app container
+    cmds:
+      - "{{.COMPOSE}} exec app /bin/bash"
+
+  docker:smoke:
+    desc: Verify the running stack — /health 200 (database ok) and an items round-trip
+    cmds:
+      - |
+        set -e
+        base="http://localhost:{{.HOST_API_PORT}}"
+        echo "GET /health";  curl -fsS "$base/health"; echo
+        echo "POST /api/v1/items"
+        curl -fsS -X POST "$base/api/v1/items" -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
+        echo "GET /api/v1/items"; curl -fsS "$base/api/v1/items?limit=1"; echo
+        echo "Stack is healthy."
+
+  docker:prune:
+    desc: Remove ALL of this project's docker resources — containers, images, volumes, networks
+    cmds:
+      - "{{.COMPOSE}} down -v --remove-orphans --rmi local"
+
+  atlas:migrate:
+    desc: Apply pending Atlas migrations to the running Postgres
+    deps: [docker:_check]
+    cmds:
+      - |
+        docker run --rm --network {{.ATLAS_NET}} -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+          migrate apply --url "{{.DB_URL}}" --dir file://versions
+
+  atlas:status:
+    desc: Show Atlas migration status (applied vs pending) for the running Postgres
+    deps: [docker:_check]
+    cmds:
+      - |
+        docker run --rm --network {{.ATLAS_NET}} -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+          migrate status --url "{{.DB_URL}}" --dir file://versions
+
+  atlas:new:
+    desc: Create a new empty versioned migration to hand-edit (NAME=add_something)
+    deps: [docker:_check]
+    cmds:
+      - |
+        [ -n "{{.NAME}}" ] || { echo "Usage: task atlas:new NAME=<migration_name>" >&2; exit 1; }
+        docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+          migrate new {{.NAME}} --dir file://versions
+        echo "Edit the new file under migrations/versions/, then run: task atlas:hash"
+
+  atlas:hash:
+    desc: Recompute migrations/versions/atlas.sum after editing migration files
+    deps: [docker:_check]
+    cmds:
+      - |
+        docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+          migrate hash --dir file://versions
+{% endraw %}

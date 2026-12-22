@@ -1,0 +1,73 @@
+# Questionnaire for the modular-monolith app template.
+# Normally driven by `task create-app -- --app <name> --framework <framework>`;
+# running `copier copy . <dest>` directly prompts for the same answers.
+
+_min_copier_version: "9.4.0"
+_subdirectory: template
+_templates_suffix: .jinja
+_answers_file: .copier-answers.yml
+
+# Import order and line wrapping depend on the package name, so the rendered code
+# is normalised with ruff after every copy/update (this is why --trust is needed).
+_tasks:
+  - "uvx ruff check --fix-only --select I --quiet ."
+  - "uvx ruff format --quiet ."
+
+_message_after_copy: |
+  Project "{{ app_name }}" ({{ framework_title }}) generated in {{ _copier_conf.dst_path }}
+
+app_name:
+  type: str
+  help: Application name (kebab-case — used for the distribution, containers and CLI)
+  placeholder: my-app
+  validator: >-
+    {% if not (app_name | regex_search('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')) %}
+    Use lowercase letters, digits and single dashes; start with a letter (e.g. my-app).
+    {% endif %}
+
+framework:
+  type: str
+  help: Web framework for the presentation layer
+  choices:
+    FastAPI: fastapi
+    Flask: flask
+    Falcon: falcon
+    Litestar: litestar
+  default: fastapi
+
+module_name:
+  type: str
+  help: Python package name
+  default: "{{ app_name | replace('-', '_') }}"
+  validator: >-
+    {% if not (module_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    Must be a valid lowercase Python identifier.
+    {% elif module_name in ['fastapi', 'flask', 'falcon', 'litestar', 'tests', 'pydantic', 'sqlalchemy'] %}
+    "{{ module_name }}" would shadow a dependency — pick another name.
+    {% endif %}
+
+description:
+  type: str
+  help: One-line project description
+  default: "{{ app_name }} - a modular-monolith service"
+
+author_name:
+  type: str
+  help: Author name
+  default: ""
+
+author_email:
+  type: str
+  help: Author email
+  default: ""
+
+# --- computed values (never asked, never stored) ---
+framework_title:
+  type: str
+  when: false
+  default: "{{ {'fastapi': 'FastAPI', 'flask': 'Flask', 'falcon': 'Falcon', 'litestar': 'Litestar'}[framework] }}"
+
+routes_module:
+  type: str
+  when: false
+  default: "{{ {'fastapi': 'routers', 'flask': 'views', 'falcon': 'resources', 'litestar': 'controllers'}[framework] }}"

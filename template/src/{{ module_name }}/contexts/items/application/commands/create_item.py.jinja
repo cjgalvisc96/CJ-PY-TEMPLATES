@@ -1,0 +1,24 @@
+import logging
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.items.application.dto.item_dto import CreateItemInput, ItemOutput
+from {{ module_name }}.contexts.items.domain.entities.item import Item
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.items.domain.repositories.item_repository import ItemRepository
+    from {{ module_name }}.contexts.shared.domain.events.publisher import EventPublisher
+
+logger = logging.getLogger(__name__)
+
+
+class CreateItemCommand:
+    def __init__(self, repository: ItemRepository, publisher: EventPublisher) -> None:
+        self._repository = repository
+        self._publisher = publisher
+
+    async def execute(self, data: CreateItemInput) -> ItemOutput:
+        item = Item.create(name=data.name, description=data.description)
+        await self._repository.add(item)
+        await self._publisher.publish_all(item.pull_events())
+        logger.info("item.created", extra={"item_id": str(item.id)})
+        return ItemOutput.from_entity(item)

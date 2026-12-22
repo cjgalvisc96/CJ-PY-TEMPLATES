@@ -1,0 +1,44 @@
+"""Litestar application factory."""
+
+from litestar import Litestar, Request, Response, Router, get
+from litestar.config.cors import CORSConfig
+from litestar.datastructures import State
+from litestar.openapi import OpenAPIConfig
+
+from {{ module_name }} import __version__
+from {{ module_name }}.core.config import Settings, get_settings
+from {{ module_name }}.core.di.container import ApplicationContainer, build_container
+from {{ module_name }}.presentation.api.dependencies import get_container
+from {{ module_name }}.presentation.api.error_handlers import EXCEPTION_HANDLERS
+from {{ module_name }}.presentation.api.health import check_health
+from {{ module_name }}.presentation.api.v1.items.controllers import ItemController
+
+
+@get("/health", tags=["meta"])
+async def health(request: Request) -> Response[dict[str, object]]:
+    healthy, body = await check_health(get_container(request))
+    return Response(body, status_code=200 if healthy else 503)
+
+
+@get("/", tags=["meta"])
+async def root(request: Request) -> dict[str, str]:
+    settings: Settings = request.app.state.settings
+    return {"service": settings.app_name, "docs": "/schema"}
+
+
+def create_app(
+    settings: Settings | None = None, container: ApplicationContainer | None = None
+) -> Litestar:
+    settings = settings or get_settings()
+    container = container or build_container(settings)
+    database = container.shared.database()
+
+    return Litestar(
+        route_handlers=[health, root, Router(path="/api/v1", route_handlers=[ItemController])],
+        state=State({"container": container, "settings": settings}),
+        exception_handlers=EXCEPTION_HANDLERS,
+        cors_config=CORSConfig(allow_origins=settings.cors_origin_list),
+        openapi_config=OpenAPIConfig(title=settings.app_name, version=__version__),
+        on_shutdown=[database.dispose],
+        debug=settings.debug,
+    )

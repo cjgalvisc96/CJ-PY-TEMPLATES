@@ -1,0 +1,15 @@
+"""Translates domain exceptions into HTTP responses at the transport boundary."""
+
+from litestar import Request, Response
+from litestar.types import ExceptionHandlersMap
+
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
+from {{ module_name }}.presentation.api.errors import to_http_error
+
+
+def _handle_domain_error(_: Request, exc: DomainError) -> Response[dict[str, str]]:
+    status, body = to_http_error(exc)
+    return Response(body, status_code=status)
+
+
+EXCEPTION_HANDLERS: ExceptionHandlersMap = {DomainError: _handle_domain_error}

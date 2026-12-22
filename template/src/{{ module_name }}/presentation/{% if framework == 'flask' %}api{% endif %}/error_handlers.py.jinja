@@ -1,0 +1,19 @@
+"""Translates domain and validation exceptions into HTTP responses at the transport boundary."""
+
+from flask import Flask
+from pydantic import ValidationError
+
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
+from {{ module_name }}.presentation.api.errors import to_http_error
+
+
+def register_error_handlers(app: Flask) -> None:
+    @app.errorhandler(DomainError)
+    def handle_domain_error(exc: DomainError) -> tuple[dict[str, str], int]:
+        status, body = to_http_error(exc)
+        return body, status
+
+    @app.errorhandler(ValidationError)
+    def handle_validation_error(exc: ValidationError) -> tuple[dict[str, object], int]:
+        detail = exc.errors(include_url=False, include_context=False, include_input=False)
+        return {"error": "ValidationError", "detail": detail}, 422

@@ -1,0 +1,11 @@
+from sqlalchemy import String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from {{ module_name }}.contexts.shared.infrastructure.db.base_model import BaseModel
+
+
+class ItemModel(BaseModel):
+    __tablename__ = "items"
+
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")

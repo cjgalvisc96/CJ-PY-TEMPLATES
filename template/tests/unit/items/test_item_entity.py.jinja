@@ -1,0 +1,26 @@
+import pytest
+
+from {{ module_name }}.contexts.items.domain.entities.item import Item
+from {{ module_name }}.contexts.items.domain.exceptions import EmptyItemNameError
+
+
+def test_create_strips_name_and_records_event():
+    item = Item.create(name="  Widget ", description="A thing")
+    assert item.name == "Widget"
+    assert [e.name for e in item.pull_events()] == ["ItemCreated"]
+
+
+@pytest.mark.parametrize("bad", ["", "   "])
+def test_empty_name_rejected(bad):
+    with pytest.raises(EmptyItemNameError):
+        Item.create(name=bad)
+
+
+def test_update_details():
+    item = Item.create(name="Widget")
+    item.update_details(name=" Gadget ", description="New")
+    assert (item.name, item.description) == ("Gadget", "New")
+    item.update_details()  # no-op
+    assert (item.name, item.description) == ("Gadget", "New")
+    with pytest.raises(EmptyItemNameError):
+        item.update_details(name=" ")

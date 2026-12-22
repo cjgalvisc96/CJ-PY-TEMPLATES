@@ -1,0 +1,33 @@
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list-all
+
+  create-app:
+    desc: "Scaffold a new app: task create-app -- --app my-app --framework fastapi|flask|falcon|litestar"
+    summary: |
+      Scaffold a new modular-monolith application from this template.
+
+        task create-app -- --app my-app --framework fastapi
+        task create-app -- --app my-app --framework flask --output ~/code
+        task create-app APP=my-app FRAMEWORK=litestar
+
+      The project is created next to this repository unless --output (or OUTPUT=) names
+      another parent directory. `task create-app -- --help` lists every option.
+    env:
+      APP: "{{.APP}}"
+      FRAMEWORK: "{{.FRAMEWORK}}"
+      OUTPUT: "{{.OUTPUT}}"
+      DESCRIPTION: "{{.DESCRIPTION}}"
+    cmds:
+      - ./scripts/create-app.sh {{.CLI_ARGS}}
+
+  test:
+    desc: "Generate an app per framework and run its quality gate (limit with: task test -- flask)"
+    cmds:
+      - ./scripts/test-template.sh {{.CLI_ARGS}}

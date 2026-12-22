@@ -1,0 +1,27 @@
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.items.domain.entities.item import Item
+    from {{ module_name }}.contexts.items.domain.value_objects.item_id import ItemId
+
+
+class ItemRepository(ABC):
+    @abstractmethod
+    async def add(self, item: Item) -> None: ...
+
+    @abstractmethod
+    async def get(self, item_id: ItemId) -> Item | None: ...
+
+    @abstractmethod
+    async def list(self, *, limit: int = 50, offset: int = 0) -> list[Item]: ...
+
+    @abstractmethod
+    async def count(self) -> int: ...
+
+    @abstractmethod
+    async def update(self, item: Item) -> None: ...
+
+    @abstractmethod
+    async def delete(self, item_id: ItemId) -> None:
+        """Soft-delete the item (sets deleted_at)."""

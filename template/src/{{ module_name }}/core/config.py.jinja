@@ -1,0 +1,58 @@
+"""Application settings (Pydantic BaseSettings), sourced from .env / environment."""
+
+from functools import cached_property
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "{{ app_name }}"
+    debug: bool = False
+    log_level: str = "INFO"
+
+    db_echo: bool = False
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_name: str = "{{ module_name }}"
+    db_user: str = "{{ module_name }}"
+    db_password: str = "changeme"
+    db_pool_size: int = 10
+    db_pool_max_overflow: int = 20
+{%- if framework == 'flask' %}
+    # Flask runs each async view on its own event loop, and pooled async connections are
+    # bound to the loop that opened them — so pooling stays off (use PgBouncer to pool).
+    db_pool_enabled: bool = False
+{%- else %}
+    db_pool_enabled: bool = True
+{%- endif %}
+
+    cors_allow_origins: str = "*"
+
+    @cached_property
+    def database_dsn(self) -> str:
+        return (
+            f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}"
+        )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+
+    def as_provider_dict(self) -> dict:
+        """Flat dict fed into the DI Configuration provider, including derived values."""
+        data = self.model_dump()
+        data["database_dsn"] = self.database_dsn
+        return data
+
+
+_settings: Settings | None = None
+
+
+def get_settings() -> Settings:
+    global _settings
+    if _settings is None:
+        _settings = Settings()
+    return _settings

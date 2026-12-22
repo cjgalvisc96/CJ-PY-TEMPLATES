@@ -1,0 +1,9 @@
+"""Request-scoped FastAPI dependencies."""
+
+from fastapi import Request
+
+from {{ module_name }}.core.di.container import ApplicationContainer
+
+
+def get_container(request: Request) -> ApplicationContainer:
+    return request.app.state.container

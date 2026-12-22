@@ -1,0 +1,41 @@
+import logging
+
+from {{ module_name }}.core.config import Settings, get_settings
+from {{ module_name }}.core.di.container import build_container
+from {{ module_name }}.core.logging import configure_logging
+
+
+def test_configure_logging_sets_level_and_emits_json(capsys):
+    configure_logging("WARNING")
+    assert logging.getLogger().level == logging.WARNING
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        logging.getLogger("test").exception("failed", extra={"item_id": "42"})
+    line = capsys.readouterr().err
+    assert '"message": "failed"' in line
+    assert '"item_id": "42"' in line
+    assert "ValueError: boom" in line
+    configure_logging("not-a-level")  # falls back to INFO
+    assert logging.getLogger().level == logging.INFO
+
+
+def test_settings_derive_dsn_and_cors_origins():
+    settings = Settings(
+        db_user="u",
+        db_password="p",
+        db_host="h",
+        db_port=1,
+        db_name="d",
+        cors_allow_origins="http://a, http://b",
+    )
+    assert settings.database_dsn == "postgresql+asyncpg://u:p@h:1/d"
+    assert settings.cors_origin_list == ["http://a", "http://b"]
+    assert settings.as_provider_dict()["database_dsn"] == settings.database_dsn
+
+
+def test_get_settings_is_cached_and_feeds_the_container():
+    settings = get_settings()
+    assert get_settings() is settings
+    container = build_container()
+    assert container.config.app_name() == settings.app_name
