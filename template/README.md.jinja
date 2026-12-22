@@ -67,7 +67,7 @@ architecture and its rules, development workflow, and operations (containers, da
 configuration, observability).
 
 Observability is off by default; set `OBSERVABILITY_ENABLE=true` and run
-`task {{ container }}:up` to get {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} in {{ 'Datadog (set `DD_API_KEY` first)' if observability_engine == 'datadog' else 'Grafana' }}.
+`task {{ container }}:up` to get {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} in {{ 'Datadog (set `DD_API_KEY` first, or `DD_SIMULATE=true` to test locally without an account)' if observability_engine == 'datadog' else 'Grafana' }}.
 {%- if framework == 'flask' %}
 
 ## Flask and async

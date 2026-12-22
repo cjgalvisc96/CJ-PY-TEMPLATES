@@ -122,6 +122,18 @@ running locally with a few minutes of traffic.
 
 ![Logs](docs/screenshots/logs.png)
 
+### Datadog, simulated locally
+
+The dashboards above are from `OBSERVABILITY_ENGINE=grafana`. With the default engine,
+`datadog`, a generated project can be tested with no Datadog account: `DD_SIMULATE=true` in
+`.env` sends everything to a local fake Datadog intake, and `task observability:check` tells
+whether traces, metrics and logs are arriving. It records what Datadog would receive; it has
+no Datadog screens.
+
+![Checking the simulated Datadog](docs/screenshots/datadog-simulate-check.png)
+
+![What the simulated Datadog recorded](docs/screenshots/datadog-simulate-payloads.png)
+
 ## Changing the template
 
 The project tree is in `template/` and the questions are in `copier.yml`. Check a change with:
