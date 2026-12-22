@@ -9,25 +9,30 @@ tasks:
       - task --list-all
 
   create-app:
-    desc: "Scaffold a new app: task create-app -- --app my-app --framework fastapi|flask|falcon|litestar"
+    desc: "Scaffold a new app: task create-app APP=my-app FRAMEWORK=fastapi|flask|falcon|litestar"
     summary: |
       Scaffold a new modular-monolith application from this template.
 
-        task create-app -- --app my-app --framework fastapi
-        task create-app -- --app my-app --framework flask --output ~/code
-        task create-app APP=my-app FRAMEWORK=litestar
+        task create-app APP=my-app FRAMEWORK=fastapi
+        task create-app APP=my-app FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 
-      The project is created next to this repository unless --output (or OUTPUT=) names
-      another parent directory. `task create-app -- --help` lists every option.
+      APP          application name in kebab-case (required)
+      FRAMEWORK    fastapi | flask | falcon | litestar (required)
+      OUTPUT       parent directory for the project (default: next to this repository)
+      DESCRIPTION  one-line project description
+      SETUP=false  only render the files (skip uv sync, git init and the first commit)
     env:
       APP: "{{.APP}}"
       FRAMEWORK: "{{.FRAMEWORK}}"
       OUTPUT: "{{.OUTPUT}}"
       DESCRIPTION: "{{.DESCRIPTION}}"
+      SETUP: '{{.SETUP | default "true"}}'
     cmds:
-      - ./scripts/create-app.sh {{.CLI_ARGS}}
+      - ./scripts/create-app.sh
 
   test:
-    desc: "Generate an app per framework and run its quality gate (limit with: task test -- flask)"
+    desc: "Generate an app per framework and run its quality gate (one only: task test FRAMEWORK=flask)"
+    env:
+      FRAMEWORK: "{{.FRAMEWORK}}"
     cmds:
-      - ./scripts/test-template.sh {{.CLI_ARGS}}
+      - ./scripts/test-template.sh

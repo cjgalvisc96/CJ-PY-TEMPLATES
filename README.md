@@ -4,7 +4,7 @@ A [Copier](https://copier.readthedocs.io/) template that scaffolds a production-
 service — a **DDD modular monolith** — with the web framework of your choice, in one command:
 
 ```bash
-task create-app -- --app my-app --framework fastapi   # or flask | falcon | litestar
+task create-app APP=my-app FRAMEWORK=fastapi   # or flask | falcon | litestar
 ```
 
 The generated project is born green: it passes its own lint, type, dead-code, test-coverage and
@@ -19,22 +19,17 @@ architecture gates, and `task docker:up` gives you a running API on PostgreSQL.
 ## Usage
 
 ```bash
-task create-app -- --app my-app --framework fastapi
-task create-app -- --app billing-api --framework flask --output ~/code --description "Billing service"
-task create-app APP=my-app FRAMEWORK=litestar            # same thing, as Task variables
-task create-app -- --help
+task create-app APP=my-app FRAMEWORK=fastapi
+task create-app APP=billing-api FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
 ```
 
-> The `--` is required: Task keeps everything before it for itself, so
-> `task create-app --app my-app` fails with Task's own usage error.
-
-| Option | Meaning |
-|--------|---------|
-| `-a, --app` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. |
-| `-f, --framework` | `fastapi`, `flask`, `falcon` or `litestar`. |
-| `-o, --output` | Parent directory for the new project. Default: next to this repository. |
-| `-d, --description` | One-line project description. |
-| `--no-setup` | Only render the files (skip `uv sync`, `git init` and the first commit). |
+| Variable | Meaning |
+|----------|---------|
+| `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. Required. |
+| `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. Required. |
+| `OUTPUT` | Parent directory for the new project. Default: next to this repository. |
+| `DESCRIPTION` | One-line project description. |
+| `SETUP=false` | Only render the files (skip `uv sync`, `git init` and the first commit). |
 
 `create-app` renders the template, installs the dependencies, seeds `.env`, and creates a git
 repository with a first commit. Then:
@@ -103,7 +98,7 @@ Framework-specific code lives in sibling directories named
 
 ```bash
 task test              # generate an app per framework and run its `task check:all`
-task test -- flask     # just one
+task test FRAMEWORK=flask   # just one
 ```
 
 Uncommitted template changes are included when generating, so the edit → `task test` loop needs

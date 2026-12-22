@@ -41,4 +41,4 @@ jobs:
           git config --global user.email "ci@example.invalid"
 
       - name: Generate and check
-        run: task test -- ${{ matrix.framework }}
+        run: task test FRAMEWORK=${{ matrix.framework }}

@@ -1,5 +1,5 @@
 # Questionnaire for the modular-monolith app template.
-# Normally driven by `task create-app -- --app <name> --framework <framework>`;
+# Normally driven by `task create-app APP=<name> FRAMEWORK=<framework>`;
 # running `copier copy . <dest>` directly prompts for the same answers.
 
 _min_copier_version: "9.4.0"
