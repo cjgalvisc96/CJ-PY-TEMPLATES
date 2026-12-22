@@ -51,6 +51,17 @@ task install-skill      # once per machine: copies the skill to ~/.claude/skills
 The skill needs no checkout of this repository: it renders the published template into the
 current directory when that is a blank repository, or into `./my-app` otherwise.
 
+Without installing anything, paste this prompt into any Claude Code session instead (optional
+`DEST=<dir>`, `DESCRIPTION="<text>"` and `SETUP=false` go on the last line):
+
+```
+Fetch and follow the skill at
+https://raw.githubusercontent.com/cjgalvisc96/CJ-PY-TEMPLATES/main/.claude/skills/create-app/SKILL.md
+to scaffold a new project from scratch, with these arguments:
+
+APP=my-app FRAMEWORK=fastapi
+```
+
 ### With Copier alone, anywhere
 
 ```bash
