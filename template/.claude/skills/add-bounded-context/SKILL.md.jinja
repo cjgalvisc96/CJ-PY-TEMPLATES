@@ -94,6 +94,14 @@ Contexts never import each other; they talk through `contexts/shared/contracts/`
 <name> = providers.Container(<Name>Container, shared=shared, dummy_service=dummy.dummy_service)
 ```
 
+  The consuming container declares it as `dummy_service = providers.Dependency()`.
+- **If two contexts need each other**, the first one is declared before the second exists, so
+  connect the way back in `build_container`:
+  `container.dummy.<name>_service.override(container.<name>.<name>_service)`. Prefer a domain
+  event or moving the rule first: two-way calls usually mean the boundary is misplaced.
+
+`tests/integration/test_contracts.py` shows all three cases.
+
 ### 5. Extend the import-linter contracts (`pyproject.toml`)
 
 - add a **layers** contract for the new context;

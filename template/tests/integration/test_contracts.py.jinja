@@ -1,0 +1,73 @@
+"""Contexts talk through contracts: a consumer sees the contract, the root container wires it.
+
+The consumers below stand in for a second bounded context. They depend on the
+contract type from ``contexts/shared/contracts`` only — never on ``contexts.dummy``.
+"""
+
+from dependency_injector import containers, providers
+
+from {{ module_name }}.contexts.dummy.domain.entities import Dummy
+from {{ module_name }}.contexts.shared.contracts.dummy import DummyService, DummySummary
+
+
+class _DescribeDummy:
+    """A use case of another context that needs to know about a dummy."""
+
+    def __init__(self, dummies: DummyService) -> None:
+        self._dummies = dummies
+
+    async def execute(self, dummy_id: str) -> str:
+        dummy = await self._dummies.get_dummy(dummy_id)
+        return f"about {dummy.name}" if dummy else "unknown dummy"
+
+
+class _ConsumerContainer(containers.DeclarativeContainer):
+    dummy_service = providers.Dependency()  # filled in by the root container
+    describe_dummy = providers.Factory(_DescribeDummy, dummies=dummy_service)
+
+
+async def test_a_consumer_reaches_the_dummy_context_through_its_contract(container):
+    consumer = _ConsumerContainer(dummy_service=container.dummy.dummy_service)
+    dummy = Dummy.create(name="Widget")
+    async with container.shared.unit_of_work().begin():
+        await container.dummy.dummy_repository().add(dummy)
+        use_case = consumer.describe_dummy()
+        assert await use_case.execute(str(dummy.id)) == "about Widget"
+        assert await use_case.execute(str(type(dummy.id).generate())) == "unknown dummy"
+
+
+class _FakeDummyService(DummyService):
+    """Any implementation of the contract will do — here, one with no database."""
+
+    async def get_dummy(self, dummy_id: str) -> DummySummary | None:
+        return DummySummary(id=dummy_id, name="Fake")
+
+
+async def test_a_consumer_accepts_any_implementation_of_the_contract():
+    consumer = _ConsumerContainer(dummy_service=providers.Factory(_FakeDummyService))
+    assert await consumer.describe_dummy().execute("dummy-1") == "about Fake"
+
+
+class _Left(containers.DeclarativeContainer):
+    right_service = providers.Dependency()
+    service = providers.Factory(str, "left")
+    uses = providers.Factory(lambda other: f"left uses {other}", right_service)
+
+
+class _Right(containers.DeclarativeContainer):
+    left_service = providers.Dependency()
+    service = providers.Factory(str, "right")
+    uses = providers.Factory(lambda other: f"right uses {other}", left_service)
+
+
+class _Root(containers.DeclarativeContainer):
+    left = providers.Container(_Left)
+    right = providers.Container(_Right, left_service=left.service)
+
+
+def test_two_contexts_that_need_each_other_are_wired_in_two_steps():
+    root = _Root()
+    # `left` is declared before `right` exists, so the way back is connected afterwards.
+    root.left.right_service.override(root.right.service)
+    assert root.left.uses() == "left uses right"
+    assert root.right.uses() == "right uses left"

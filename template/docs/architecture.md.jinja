@@ -68,6 +68,9 @@ contract type only and receives the implementation from `core/container.py`. Mes
 ids and plain values, so a context can change its entities and tables without breaking
 anyone, and moving a context to its own service later means replacing one implementation.
 
+`tests/integration/test_contracts.py` shows a consumer wired to the contract, a consumer running
+on a fake implementation, and how to wire two contexts that need each other.
+
 ## How a request flows
 
 1. A route validates the request with a Pydantic model and turns it into a use-case input.
