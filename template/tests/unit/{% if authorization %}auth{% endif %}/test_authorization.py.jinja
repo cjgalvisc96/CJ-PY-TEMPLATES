@@ -1,7 +1,7 @@
 import pytest
 
-from {{ module_name }}.contexts.shared.authorization.domain.exceptions import PermissionDeniedError
-from {{ module_name }}.contexts.shared.authorization.infrastructure.rbac import RbacAuthorizer
+from {{ module_name }}.contexts.shared.domain.exceptions import PermissionDeniedError
+from {{ module_name }}.contexts.auth.infrastructure.rbac import RbacAuthorizer
 
 
 @pytest.mark.parametrize(

@@ -3,12 +3,12 @@
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import EmailAlreadyRegisteredError
-from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
-from {{ module_name }}.contexts.shared.auth.infrastructure.models import UserModel
+from {{ module_name }}.contexts.auth.domain.entities import User, UserId
+from {{ module_name }}.contexts.auth.domain.exceptions import EmailAlreadyRegisteredError
+from {{ module_name }}.contexts.auth.domain.repositories import UserRepository
+from {{ module_name }}.contexts.auth.infrastructure.models import UserModel
 {%- if authorization %}
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.auth.domain.roles import Role
 {%- endif %}
 from {{ module_name }}.contexts.shared.infrastructure.database import current_session
 

@@ -8,10 +8,10 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-from {{ module_name }}.contexts.shared.auth.domain.entities import User
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import EmailAlreadyRegisteredError
+from {{ module_name }}.contexts.auth.domain.entities import User
+from {{ module_name }}.contexts.auth.domain.exceptions import EmailAlreadyRegisteredError
 {%- if authorization %}
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.auth.domain.roles import Role
 from {{ module_name }}.contexts.shared.domain.exceptions import EntityNotFoundError
 {%- endif %}
 from {{ module_name }}.core.config import Settings

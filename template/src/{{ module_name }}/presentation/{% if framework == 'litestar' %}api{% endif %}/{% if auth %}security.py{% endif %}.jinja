@@ -7,8 +7,8 @@ from litestar.openapi.spec import Components, SecurityScheme
 from litestar.types import Guard
 {%- endif %}
 
-from {{ module_name }}.contexts.shared.auth.domain.entities import Principal
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+from {{ module_name }}.contexts.shared.contracts.auth import Principal
+from {{ module_name }}.contexts.shared.domain.exceptions import AuthenticationError
 
 # How the API documentation describes the token; a protected route refers to it with SECURED.
 OPENAPI_COMPONENTS = Components(
@@ -22,7 +22,7 @@ def get_principal(connection: ASGIConnection) -> Principal:
     scheme, _, token = connection.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise AuthenticationError("This route needs an access token")
-    return connection.app.state.container.auth.token_service().verify_access(token)
+    return connection.app.state.container.auth.auth_service().authenticate(token)
 {%- if authorization %}
 
 
@@ -30,8 +30,8 @@ def require(permission: str) -> Guard:
     """A guard that lets through only the users whose role grants the permission."""
 
     def check(connection: ASGIConnection, _: BaseRouteHandler) -> None:
-        authorizer = connection.app.state.container.authorization.authorizer()
-        authorizer.require(get_principal(connection).role, permission)
+        service = connection.app.state.container.auth.auth_service()
+        service.authorize(get_principal(connection), permission)
 
     return check
 {%- else %}

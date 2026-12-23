@@ -1,0 +1,28 @@
+"""Contract of the auth context — everything the rest of the application may know about it."""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class Principal:
+    """Message: who is making a request, as its access token says."""
+
+    user_id: str
+{%- if authorization %}
+    role: str
+{%- endif %}
+
+
+class AuthService(Protocol):
+    """Service: who is calling{{ ', and whether they may' if authorization else '' }}."""
+
+    def authenticate(self, token: str) -> Principal:
+        """Who the access token belongs to; raise ``AuthenticationError`` when it is not valid."""
+        ...
+{%- if authorization %}
+
+    def authorize(self, principal: Principal, permission: str) -> None:
+        """Raise ``PermissionDeniedError`` unless the caller's role grants the permission."""
+        ...
+{%- endif %}

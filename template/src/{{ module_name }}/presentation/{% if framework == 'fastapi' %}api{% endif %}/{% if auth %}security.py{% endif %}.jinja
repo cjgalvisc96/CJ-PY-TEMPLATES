@@ -5,8 +5,8 @@ from collections.abc import Awaitable, Callable
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from {{ module_name }}.contexts.shared.auth.domain.entities import Principal
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+from {{ module_name }}.contexts.shared.contracts.auth import Principal
+from {{ module_name }}.contexts.shared.domain.exceptions import AuthenticationError
 from {{ module_name }}.core.container import ApplicationContainer
 from {{ module_name }}.presentation.api.dependencies import get_container
 
@@ -20,7 +20,7 @@ async def get_principal(
     """The user behind the access token of the request."""
     if credentials is None:
         raise AuthenticationError("This route needs an access token")
-    return container.auth.token_service().verify_access(credentials.credentials)
+    return container.auth.auth_service().authenticate(credentials.credentials)
 {%- if authorization %}
 
 
@@ -31,7 +31,7 @@ def require(permission: str) -> Callable[..., Awaitable[None]]:
         principal: Principal = Depends(get_principal),
         container: ApplicationContainer = Depends(get_container),
     ) -> None:
-        container.authorization.authorizer().require(principal.role, permission)
+        container.auth.auth_service().authorize(principal, permission)
 
     return check
 {%- endif %}

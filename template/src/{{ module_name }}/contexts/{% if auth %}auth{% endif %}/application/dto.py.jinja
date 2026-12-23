@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from {{ module_name }}.contexts.shared.auth.domain.entities import User
+    from {{ module_name }}.contexts.auth.domain.entities import User
 
 
 @dataclass(frozen=True, slots=True)

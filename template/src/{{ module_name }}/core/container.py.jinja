@@ -4,10 +4,7 @@ from dependency_injector import containers, providers
 
 from {{ module_name }}.contexts.dummy.container import DummyContainer
 {% if auth -%}
-from {{ module_name }}.contexts.shared.auth.container import AuthContainer
-{% endif -%}
-{% if authorization -%}
-from {{ module_name }}.contexts.shared.authorization.container import AuthorizationContainer
+from {{ module_name }}.contexts.auth.container import AuthContainer
 {% endif -%}
 from {{ module_name }}.contexts.shared.container import SharedContainer
 from {{ module_name }}.core.config import Settings, get_settings
@@ -19,9 +16,6 @@ class ApplicationContainer(containers.DeclarativeContainer):
     shared = providers.Container(SharedContainer, config=config)
 {%- if auth %}
     auth = providers.Container(AuthContainer, config=config, shared=shared)
-{%- endif %}
-{%- if authorization %}
-    authorization = providers.Container(AuthorizationContainer)
 {%- endif %}
     dummy = providers.Container(DummyContainer, shared=shared)
 

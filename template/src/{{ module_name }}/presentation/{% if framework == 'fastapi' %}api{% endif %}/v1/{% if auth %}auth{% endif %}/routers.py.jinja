@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, status
 
-from {{ module_name }}.contexts.shared.auth.domain.entities import Principal
+from {{ module_name }}.contexts.shared.contracts.auth import Principal
 from {{ module_name }}.core.container import ApplicationContainer
 from {{ module_name }}.presentation.api.dependencies import get_container
 from {{ module_name }}.presentation.api.security import get_principal

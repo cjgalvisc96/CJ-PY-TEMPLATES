@@ -3,17 +3,17 @@
 import logging
 from typing import TYPE_CHECKING
 
-from {{ module_name }}.contexts.shared.auth.application.dto import Credentials, TokenPair, UserOutput
-from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId, normalise_email
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError, EmailAlreadyRegisteredError
+from {{ module_name }}.contexts.auth.application.dto import Credentials, TokenPair, UserOutput
+from {{ module_name }}.contexts.auth.domain.entities import User, UserId, normalise_email
+from {{ module_name }}.contexts.auth.domain.exceptions import EmailAlreadyRegisteredError
 {%- if authorization %}
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
-from {{ module_name }}.contexts.shared.domain.exceptions import EntityNotFoundError
+from {{ module_name }}.contexts.auth.domain.roles import Role
 {%- endif %}
+from {{ module_name }}.contexts.shared.domain.exceptions import AuthenticationError{{ ', EntityNotFoundError' if authorization else '' }}
 
 if TYPE_CHECKING:
-    from {{ module_name }}.contexts.shared.auth.application.ports import PasswordHasher, TokenService
-    from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+    from {{ module_name }}.contexts.auth.application.ports import PasswordHasher, TokenService
+    from {{ module_name }}.contexts.auth.domain.repositories import UserRepository
 
 logger = logging.getLogger(__name__)
 

@@ -6,7 +6,7 @@ A command for operators, not a route: whoever can run it already has access to t
 import argparse
 import asyncio
 
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.auth.domain.roles import Role
 from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
 from {{ module_name }}.core.container import ApplicationContainer, build_container
 
