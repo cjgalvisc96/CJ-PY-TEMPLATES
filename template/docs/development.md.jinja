@@ -16,7 +16,7 @@ once: `systemctl --user enable --now podman.socket`.
 | `task run` | Run the API on the host with hot reload (needs the database up) |
 | `task {{ container }}:up` | Start {{ db_title }} and the API in containers |
 | `task fix:linter` | Auto-fix lint issues and format |
-| `task check:all` | Every gate: lint, types, dead code, tests + coverage, architecture |
+| `task check:all` | Every gate: lint, types, dead code, insecure code, tests + coverage, architecture |
 | `task docs:serve` | Serve this documentation on http://127.0.0.1:8001 |
 
 ## Tests
@@ -52,6 +52,7 @@ Tests run in parallel and in random order; add `-n0` to debug one serially:
 | `task check:linter` | ruff (lint, import order, format) |
 | `task check:types` | pyright |
 | `task check:deadcode` | vulture |
+| `task check:sast` | bandit: insecure Python code |
 | `task check:architecture` | import-linter |
 | `task test:coverage` | pytest + coverage |
 | `task check:security` | trivy: known vulnerabilities, secrets, misconfiguration |

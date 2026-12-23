@@ -15,6 +15,7 @@ task check:all
 | `task check:linter` | ruff: lint, import order, format (line length 100) |
 | `task check:types` | pyright |
 | `task check:deadcode` | vulture |
+| `task check:sast` | bandit: insecure Python code |
 | `task test:coverage` | the test suite and the 95 % coverage gate |
 | `task check:architecture` | `import-linter` contracts: layered dependency direction, context isolation, presentation purity |
 

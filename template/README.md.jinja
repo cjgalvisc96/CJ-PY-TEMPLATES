@@ -14,7 +14,7 @@ task {{ container }}:smoke        # /health + a dummies round-trip against the r
 {%- if db_family != 'sql' %}
 task test:db             # the {{ db_title }} the integration tests run against
 {%- endif %}
-task check:all           # ruff, pyright, vulture, tests + coverage, import-linter
+task check:all           # ruff, pyright, vulture, bandit, tests + coverage, import-linter
 task                     # every available task
 ```
 

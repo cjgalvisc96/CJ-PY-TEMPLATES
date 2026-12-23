@@ -77,7 +77,7 @@ first commit; in an existing repository the files are left for you to commit.
 cd my-app
 task docker:up     # database and API on http://localhost:8000 (podman:up with CONTAINER=podman)
 task docker:smoke
-task check:all     # ruff, pyright, vulture, tests + coverage, import-linter
+task check:all     # ruff, pyright, vulture, bandit, tests + coverage, import-linter
 task docs:serve    # the project's documentation site
 ```
 

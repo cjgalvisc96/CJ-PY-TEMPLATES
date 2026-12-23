@@ -24,6 +24,7 @@ Guidance can be forgotten, so whatever can be checked is checked:
 |------|-------------|
 | Layers, context isolation, presentation purity | `task check:architecture` |
 | Style, types, dead code | the edit hook, `task check:linter`, `task check:types`, `task check:deadcode` |
+| Insecure Python code | `task check:sast` |
 | Tests and 95 % coverage | `task test:coverage` |
 | Known vulnerabilities, committed secrets | `task check:security` |
 | This harness: every task, link and skill it names exists | `tests/architecture/test_harness.py` |

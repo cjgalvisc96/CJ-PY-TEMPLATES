@@ -81,6 +81,11 @@ tasks:
       - "{% raw %}{{.PY}}{% endraw %} lint-imports"
       - "{% raw %}{{.PY}}{% endraw %} pytest tests/architecture -q -n0 -p no:randomly"
 
+  check:sast:
+    desc: Look for insecure Python code — injection, weak crypto, unsafe calls (bandit)
+    cmds:
+      - "{% raw %}{{.PY}}{% endraw %} bandit --quiet --recursive {% raw %}{{.SRC}}{% endraw %}"
+
   check:security:
     desc: Scan dependencies for known vulnerabilities, and the files for secrets and misconfiguration (trivy)
     cmds:
@@ -95,11 +100,12 @@ tasks:
       - "{% raw %}{{.TRIVY}}{% endraw %} image {% raw %}{{.TRIVY_FLAGS}}{% endraw %} --scanners vuln --input .image.tar"
 
   check:all:
-    desc: Run every gate — lint, types, dead code, tests + coverage, architecture
+    desc: Run every gate — lint, types, dead code, insecure code, tests + coverage, architecture
     cmds:
       - task: check:linter
       - task: check:types
       - task: check:deadcode
+      - task: check:sast
       - task: test:coverage
       - task: check:architecture
 

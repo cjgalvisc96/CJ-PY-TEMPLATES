@@ -6,6 +6,7 @@
       "Bash(task check:linter)",
       "Bash(task check:types)",
       "Bash(task check:deadcode)",
+      "Bash(task check:sast)",
       "Bash(task check:architecture)",
       "Bash(task check:security)",
       "Bash(task fix:linter)",

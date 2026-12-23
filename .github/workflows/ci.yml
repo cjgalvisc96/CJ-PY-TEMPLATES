@@ -56,6 +56,22 @@ jobs:
           DB_MIGRATION=${{ matrix.migration }} OBSERVABILITY=${{ matrix.observability }}
           OBSERVABILITY_ENGINE=${{ matrix.engine }} OWNER=${{ matrix.owner }}
 
+  security:
+    name: Security of a generated app (${{ matrix.gate }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: ["check:sast", "check:security", "check:image"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task create-app APP=demo OUTPUT="$RUNNER_TEMP" TEMPLATE=local
+      - run: task ${{ matrix.gate }}
+        working-directory: ${{ runner.temp }}/demo
+
   stack:
     name: Stack (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.engine }}, ${{ matrix.container }})
     runs-on: ubuntu-latest

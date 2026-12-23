@@ -159,7 +159,7 @@ echo
 echo "Next:"
 echo "  cd $dest"
 [ "$SETUP" != false ] || echo "  task env:create   # install dependencies and seed .env"
-echo "  task check:all    # lint, types, dead code, tests + coverage, architecture"
+echo "  task check:all    # lint, types, dead code, insecure code, tests + coverage, architecture"
 case "$owner" in ""|local) ;; *) echo "  # set a real DB_PASSWORD in .env: OWNER=$owner refuses the default one" ;; esac
 echo "  task ${container:-docker}:up    # the database and the API on http://localhost:8000"
 echo "  task help"

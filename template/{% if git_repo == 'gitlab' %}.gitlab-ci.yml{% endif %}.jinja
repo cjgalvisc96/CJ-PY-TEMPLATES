@@ -80,6 +80,11 @@ docs:
   script:
     - task docs:build
 
+sast:
+  stage: check
+  script:
+    - task check:sast
+
 # The same scan as `task check:security`, on the scanner's own image. (`task check:image`
 # needs a container engine, which shared runners do not offer without extra privileges.)
 security:

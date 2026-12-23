@@ -34,6 +34,7 @@ jobs:
 {%- if migrations == 'atlas' %}
           - atlas:check
 {%- endif %}
+          - check:sast
           - check:security
           - check:image
           - docs:build

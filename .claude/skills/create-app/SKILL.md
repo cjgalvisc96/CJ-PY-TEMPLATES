@@ -97,7 +97,7 @@ cd <DEST> && task check:all
 
 With `DB=mongo` the integration tests need the local database: run
 `task test:db` first (it needs the container engine). If the engine is unavailable, run the four
-checks that need no database (`task check:linter check:types check:deadcode check:architecture`
+checks that need no database (`task check:linter check:types check:deadcode check:sast check:architecture`
 and `task test:unit`) and say that the integration tests were not run.
 
 This runs ruff, pyright, vulture, the tests with the coverage gate, and the import-linter

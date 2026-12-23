@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _refuse_the_development_password(self) -> Self:
-        if self.owner != "local" and self.db_password == "changeme":
+        if self.owner != "local" and self.db_password == "changeme":  # nosec B105
             raise ValueError("DB_PASSWORD is the development default: set a real one")
         return self
 
