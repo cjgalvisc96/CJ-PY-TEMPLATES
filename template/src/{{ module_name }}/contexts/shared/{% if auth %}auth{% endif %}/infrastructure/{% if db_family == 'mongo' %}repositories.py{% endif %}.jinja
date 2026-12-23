@@ -1,0 +1,67 @@
+"""User persistence on MongoDB."""
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+from pymongo.errors import DuplicateKeyError
+
+from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import EmailAlreadyRegisteredError
+from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+{%- if authorization %}
+from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+{%- endif %}
+
+if TYPE_CHECKING:
+    from pymongo.asynchronous.collection import AsyncCollection
+
+    from {{ module_name }}.contexts.shared.infrastructure.mongo import Document, MongoDatabase
+
+
+def _to_entity(document: Document) -> User:
+    return User(
+        id=UserId(document["_id"]),
+        email=document["email"],
+        password_hash=document["password_hash"],
+{%- if authorization %}
+        role=Role(document["role"]),
+{%- endif %}
+    )
+
+
+class MongoUserRepository(UserRepository):
+    def __init__(self, database: MongoDatabase) -> None:
+        self._database = database
+
+    @property
+    def _users(self) -> AsyncCollection[Document]:
+        return self._database.collection("users")
+
+    async def add(self, user: User) -> None:
+        await self._users.create_index("email", unique=True)  # does nothing when it exists
+        document = {
+            "_id": user.id.value,
+            "email": user.email,
+            "password_hash": user.password_hash,
+{%- if authorization %}
+            "role": user.role.value,
+{%- endif %}
+            "created_at": datetime.now(UTC),
+        }
+        try:
+            await self._users.insert_one(document)
+        except DuplicateKeyError as error:  # two registrations at the same moment
+            raise EmailAlreadyRegisteredError("This email address is already registered") from error
+
+    async def get(self, user_id: UserId) -> User | None:
+        document = await self._users.find_one({"_id": user_id.value})
+        return _to_entity(document) if document else None
+
+    async def get_by_email(self, email: str) -> User | None:
+        document = await self._users.find_one({"email": email})
+        return _to_entity(document) if document else None
+{%- if authorization %}
+
+    async def set_role(self, user: User) -> None:
+        await self._users.update_one({"_id": user.id.value}, {"$set": {"role": user.role.value}})
+{%- endif %}

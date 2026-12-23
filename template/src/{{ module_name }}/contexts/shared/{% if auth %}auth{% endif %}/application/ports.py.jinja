@@ -1,0 +1,27 @@
+"""What the use cases need from the outside: hashing passwords and issuing tokens."""
+
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.shared.auth.application.dto import TokenPair
+    from {{ module_name }}.contexts.shared.auth.domain.entities import Principal, User
+
+
+class PasswordHasher(Protocol):
+    async def hash(self, password: str) -> str: ...
+
+    async def verify(self, password: str, password_hash: str | None) -> bool:
+        """Whether they match. ``None`` (no such user) takes as long as a wrong password."""
+        ...
+
+
+class TokenService(Protocol):
+    def issue(self, user: User) -> TokenPair: ...
+
+    def verify_access(self, token: str) -> Principal:
+        """Who the token belongs to; raise ``AuthenticationError`` when it is not valid."""
+        ...
+
+    def verify_refresh(self, token: str) -> str:
+        """The id of the user it belongs to; raise ``AuthenticationError`` when it is not valid."""
+        ...

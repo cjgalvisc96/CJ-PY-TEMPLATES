@@ -1,0 +1,43 @@
+"""Who is calling{{ ', and whether they may' if authorization else '' }}: the guards that protect a route."""
+
+from litestar.connection import ASGIConnection
+from litestar.handlers import BaseRouteHandler
+from litestar.openapi.spec import Components, SecurityScheme
+{%- if authorization %}
+from litestar.types import Guard
+{%- endif %}
+
+from {{ module_name }}.contexts.shared.auth.domain.entities import Principal
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+
+# How the API documentation describes the token; a protected route refers to it with SECURED.
+OPENAPI_COMPONENTS = Components(
+    security_schemes={"bearer": SecurityScheme(type="http", scheme="bearer", bearer_format="JWT")}
+)
+SECURED: list[dict[str, list[str]]] = [{"bearer": []}]
+
+
+def get_principal(connection: ASGIConnection) -> Principal:
+    """The user behind the access token of the request."""
+    scheme, _, token = connection.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise AuthenticationError("This route needs an access token")
+    return connection.app.state.container.auth.token_service().verify_access(token)
+{%- if authorization %}
+
+
+def require(permission: str) -> Guard:
+    """A guard that lets through only the users whose role grants the permission."""
+
+    def check(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+        authorizer = connection.app.state.container.authorization.authorizer()
+        authorizer.require(get_principal(connection).role, permission)
+
+    return check
+{%- else %}
+
+
+def authenticated(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+    """A guard that lets through every user who logged in."""
+    get_principal(connection)
+{%- endif %}

@@ -1,0 +1,50 @@
+{%- set repository = 'SqlAlchemyUserRepository' if db_family == 'sql' else 'MongoUserRepository' -%}
+"""Wires authentication."""
+
+from dependency_injector import containers, providers
+
+from {{ module_name }}.contexts.shared.auth.application.commands import (
+{%- if authorization %}
+    ChangeRoleCommand,
+{%- endif %}
+    LogInCommand,
+    RefreshTokensCommand,
+    RegisterUserCommand,
+)
+from {{ module_name }}.contexts.shared.auth.application.queries import GetUserQuery
+from {{ module_name }}.contexts.shared.auth.infrastructure.jwt import JwtTokenService
+from {{ module_name }}.contexts.shared.auth.infrastructure.passwords import Argon2PasswordHasher
+from {{ module_name }}.contexts.shared.auth.infrastructure.repositories import {{ repository }}
+
+
+class AuthContainer(containers.DeclarativeContainer):
+    config = providers.Configuration()
+    shared = providers.DependenciesContainer()
+
+{% if db_family == 'sql' %}
+    user_repository = providers.Factory({{ repository }})
+{%- else %}
+    user_repository = providers.Factory({{ repository }}, database=shared.database)
+{%- endif %}
+    password_hasher = providers.Singleton(Argon2PasswordHasher)
+    token_service = providers.Singleton(
+        JwtTokenService,
+        secret=config.jwt_secret,
+        issuer=config.app_name,
+        access_minutes=config.jwt_access_minutes,
+        refresh_days=config.jwt_refresh_days,
+    )
+
+    register_user_command = providers.Factory(
+        RegisterUserCommand, repository=user_repository, hasher=password_hasher
+    )
+    log_in_command = providers.Factory(
+        LogInCommand, repository=user_repository, hasher=password_hasher, tokens=token_service
+    )
+    refresh_tokens_command = providers.Factory(
+        RefreshTokensCommand, repository=user_repository, tokens=token_service
+    )
+{%- if authorization %}
+    change_role_command = providers.Factory(ChangeRoleCommand, repository=user_repository)
+{%- endif %}
+    get_user_query = providers.Factory(GetUserQuery, repository=user_repository)

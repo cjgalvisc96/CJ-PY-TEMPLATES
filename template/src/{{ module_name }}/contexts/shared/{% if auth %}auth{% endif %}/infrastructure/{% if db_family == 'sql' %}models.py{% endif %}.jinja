@@ -1,0 +1,15 @@
+{%- set string = 'Unicode' if db == 'sqlserver' else 'String' -%}
+from sqlalchemy import String{{ ', Unicode' if db == 'sqlserver' else '' }}
+from sqlalchemy.orm import Mapped, mapped_column
+
+from {{ module_name }}.contexts.shared.infrastructure.sql import BaseModel
+
+
+class UserModel(BaseModel):
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column({{ string }}(254){{ ', index=True, unique=True' if db != 'clickhouse' else '' }})
+    password_hash: Mapped[str] = mapped_column(String(255))
+{%- if authorization %}
+    role: Mapped[str] = mapped_column(String(32))
+{%- endif %}

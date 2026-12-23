@@ -59,6 +59,9 @@ SECRETS = {
 {%- for d in databases %}
     "{{ d.var }}_password": "s3cret",
 {%- endfor %}
+{%- if auth %}
+    "jwt_secret": "s" * 32,
+{%- endif %}
 }
 
 

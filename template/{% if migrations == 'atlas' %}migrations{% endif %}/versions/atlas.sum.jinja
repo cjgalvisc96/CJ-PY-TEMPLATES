@@ -1,0 +1,12 @@
+{% if authorization -%}
+h1:UOkGz+lSV8+wP4Qo1f+pQ0Ga5vgAlZaBVhA3eTCllL8=
+20260101000000_baseline.sql h1:YaZZ5nacCkFvJFOyEEd5DC3wQAj9ZwnrkL6udMzpgwY=
+20260101000100_users.sql h1:aASG/SS+Y6HbkkrG78x9rZm/NYnCPKNDajkv2CvmGEg=
+{%- elif auth -%}
+h1:ZfUFZHQFOS6LIJOfkNytLJGsX57tyPDRVCNXoBdWATM=
+20260101000000_baseline.sql h1:YaZZ5nacCkFvJFOyEEd5DC3wQAj9ZwnrkL6udMzpgwY=
+20260101000100_users.sql h1:tZVREzi/niLGEaKFfZWqpIB6daDUI+XzlGBMGwR3l9M=
+{%- else -%}
+h1:ETZvKmAfAMWL/yOctau65oSQANP8Mfs4ruhINbwukzs=
+20260101000000_baseline.sql h1:YaZZ5nacCkFvJFOyEEd5DC3wQAj9ZwnrkL6udMzpgwY=
+{%- endif %}

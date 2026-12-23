@@ -1,0 +1,59 @@
+from fastapi import APIRouter, Depends, status
+
+from {{ module_name }}.contexts.shared.auth.domain.entities import Principal
+from {{ module_name }}.core.container import ApplicationContainer
+from {{ module_name }}.presentation.api.dependencies import get_container
+from {{ module_name }}.presentation.api.security import get_principal
+from {{ module_name }}.presentation.api.v1.auth.serializers import (
+    LogInRequest,
+    RefreshRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+async def register(
+    payload: RegisterRequest,
+    container: ApplicationContainer = Depends(get_container),
+) -> UserResponse:
+    command = container.auth.register_user_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(payload.to_input())
+    return UserResponse.from_output(result)
+
+
+@router.post("/token", response_model=TokenResponse)
+async def log_in(
+    payload: LogInRequest,
+    container: ApplicationContainer = Depends(get_container),
+) -> TokenResponse:
+    command = container.auth.log_in_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(payload.to_input())
+    return TokenResponse.from_output(result)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh(
+    payload: RefreshRequest,
+    container: ApplicationContainer = Depends(get_container),
+) -> TokenResponse:
+    command = container.auth.refresh_tokens_command()
+    async with container.shared.unit_of_work().begin():
+        result = await command.execute(payload.refresh_token)
+    return TokenResponse.from_output(result)
+
+
+@router.get("/me", response_model=UserResponse)
+async def me(
+    principal: Principal = Depends(get_principal),
+    container: ApplicationContainer = Depends(get_container),
+) -> UserResponse:
+    query = container.auth.get_user_query()
+    async with container.shared.unit_of_work().begin():
+        result = await query.execute(principal.user_id)
+    return UserResponse.from_output(result)

@@ -21,7 +21,7 @@
 |------|--------------|
 | `task {{ container }}:up` / `{{ container }}:down` | Start / stop the stack, observability included (volumes are kept) |
 | `task {{ container }}:logs` | Tail the logs |
-| `task {{ container }}:smoke` | Check `/health` and a create/list round-trip |
+| `task {{ container }}:smoke` | Check `/health`{{ ', a login' if auth else '' }} and a create/list round-trip |
 | `task {{ container }}:prune` | Remove the project's containers, images and volumes |
 
 ## Database
@@ -118,11 +118,15 @@ Everything is configured through environment variables (`.env` locally — see
 
 | Variable | Purpose |
 |----------|---------|
-| `OWNER` | The environment: `local`, `dev` or `prod` — attached to traces and metrics. Outside `local` the app refuses to start on the development passwords |
+| `OWNER` | The environment: `local`, `dev` or `prod` — attached to traces and metrics. Outside `local` the app refuses to start on the development secrets |
 | `LOG_LEVEL` | Log level of the JSON logs |{%- for d in databases %}
 | `{{ d.env }}_HOST`, `{{ d.env }}_PORT`, `{{ d.env }}_NAME`, `{{ d.env }}_USER`, `{{ d.env }}_PASSWORD` | {{ d.title }} connection |
 | `{{ d.env }}_TLS` | `true` encrypts the connection to {{ d.title }} and verifies the server (default `false`) |
 {%- endfor %}
+{%- if auth %}
+| `JWT_SECRET` | Signs the tokens: 32 characters or more, e.g. `openssl rand -hex 32` |
+| `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | How long an access and a refresh token last |
+{%- endif %}
 | `CORS_ALLOW_ORIGINS` | Comma-separated allowed origins |
 | `OBSERVABILITY_ENABLE` | Export {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} (default `true`; `false` turns it off) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to export them (OTLP/gRPC) |
@@ -176,7 +180,7 @@ task {{ container }}:up              # the fake intake, the collector, then the 
 task observability:check    # sends a request round-trip: do traces{{ ', metrics and logs' if observability == 'complete' else ' and metrics' }} arrive?
 ```
 
-`task observability:check` creates, reads and deletes a dummy, waits up to 90 seconds and
+`task observability:check` creates, reads and updates a dummy, waits up to 90 seconds and
 fails when a signal is missing. The recorded requests can be read from
 `http://localhost:8090/fakeintake/payloads?endpoint=/api/v2/series` (or `/api/v0.2/traces`{{ ', `/api/v2/logs`' if observability == 'complete' else '' }}).
 This proves the project sends what Datadog expects. It does not show Datadog's screens, and it
@@ -191,7 +195,7 @@ The screenshots below come from an example project named `my-app`.
 {%- endif %}
 
 The application code is not tied to Datadog: it only speaks OTLP. This project was generated
-with `OBSERVABILITY_ENGINE=datadog`; `grafana` generates a local Tempo, Prometheus{{ ', Loki' if observability == 'complete' }}
+with `OBSERVABILITY_ENGINE=datadog`; `grafana` generates a local Tempo, Prometheus{{ ', Loki' if observability == 'complete' else '' }}
 and Grafana stack with dashboards instead.
 {% else %}{% if observability == 'complete' %}
 Logs are always structured JSON on stdout. Telemetry is **on by default**

@@ -1,0 +1,33 @@
+"""Inputs and outputs of the authentication use cases."""
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.shared.auth.domain.entities import User
+
+
+@dataclass(frozen=True, slots=True)
+class Credentials:
+    email: str
+    password: str = field(repr=False)  # never in a log or a traceback
+
+
+@dataclass(frozen=True, slots=True)
+class TokenPair:
+    access_token: str = field(repr=False)
+    refresh_token: str = field(repr=False)
+    expires_in: int  # seconds the access token lasts
+
+
+@dataclass(frozen=True, slots=True)
+class UserOutput:
+    id: str
+    email: str
+{%- if authorization %}
+    role: str
+{%- endif %}
+
+    @classmethod
+    def from_entity(cls, user: User) -> UserOutput:
+        return cls(id=user.id.value, email=user.email{% if authorization %}, role=user.role.value{% endif %})

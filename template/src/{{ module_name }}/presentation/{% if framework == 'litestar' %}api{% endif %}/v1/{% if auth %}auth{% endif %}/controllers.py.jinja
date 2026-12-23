@@ -1,0 +1,50 @@
+from litestar import Controller, Request, get, post
+from litestar.params import JSONBody
+
+from {{ module_name }}.presentation.api.dependencies import get_container
+from {{ module_name }}.presentation.api.security import SECURED, get_principal
+from {{ module_name }}.presentation.api.v1.auth.serializers import (
+    LogInRequest,
+    RefreshRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
+
+
+class AuthController(Controller):
+    path = "/auth"
+    tags = ("auth",)
+
+    @post("/register")
+    async def register(self, request: Request, data: JSONBody[RegisterRequest]) -> UserResponse:
+        container = get_container(request)
+        command = container.auth.register_user_command()
+        async with container.shared.unit_of_work().begin():
+            result = await command.execute(data.to_input())
+        return UserResponse.from_output(result)
+
+    @post("/token", status_code=200)
+    async def log_in(self, request: Request, data: JSONBody[LogInRequest]) -> TokenResponse:
+        container = get_container(request)
+        command = container.auth.log_in_command()
+        async with container.shared.unit_of_work().begin():
+            result = await command.execute(data.to_input())
+        return TokenResponse.from_output(result)
+
+    @post("/refresh", status_code=200)
+    async def refresh(self, request: Request, data: JSONBody[RefreshRequest]) -> TokenResponse:
+        container = get_container(request)
+        command = container.auth.refresh_tokens_command()
+        async with container.shared.unit_of_work().begin():
+            result = await command.execute(data.refresh_token)
+        return TokenResponse.from_output(result)
+
+    @get("/me", security=SECURED)
+    async def me(self, request: Request) -> UserResponse:
+        principal = get_principal(request)
+        container = get_container(request)
+        query = container.auth.get_user_query()
+        async with container.shared.unit_of_work().begin():
+            result = await query.execute(principal.user_id)
+        return UserResponse.from_output(result)

@@ -1,0 +1,21 @@
+"""Read use cases of authentication."""
+
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.shared.auth.application.dto import UserOutput
+from {{ module_name }}.contexts.shared.auth.domain.entities import UserId
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+
+
+class GetUserQuery:
+    def __init__(self, repository: UserRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, user_id: str) -> UserOutput:
+        user = await self._repository.get(UserId(user_id))
+        if user is None:
+            raise AuthenticationError("This user no longer exists")
+        return UserOutput.from_entity(user)

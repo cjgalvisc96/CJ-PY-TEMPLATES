@@ -116,6 +116,33 @@ db_migration:
   default: alembic
   when: "{{ db in ['postgres', 'aurora'] }}"
 
+auth:
+  type: bool
+  help: Authentication — users, registration, login and the check of who is calling
+  default: true
+
+auth_engine:
+  type: str
+  help: How a user proves who they are on each request
+  choices:
+    JWT (signed access and refresh tokens): jwt
+  default: jwt
+  when: "{{ auth }}"
+
+authorization:
+  type: bool
+  help: Authorization — what each user may do
+  default: "{{ auth }}"
+  when: "{{ auth }}"
+
+authorization_engine:
+  type: str
+  help: How permissions are given
+  choices:
+    RBAC (roles with permissions): rbac
+  default: rbac
+  when: "{{ authorization }}"
+
 container:
   type: str
   help: Container engine used by the local stack

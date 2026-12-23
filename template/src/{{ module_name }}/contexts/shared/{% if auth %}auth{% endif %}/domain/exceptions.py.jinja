@@ -1,0 +1,13 @@
+from {{ module_name }}.contexts.shared.domain.exceptions import ConflictError, DomainError, DomainValidationError
+
+
+class AuthenticationError(DomainError):
+    """The caller did not prove who they are."""
+
+
+class InvalidEmailError(DomainValidationError):
+    pass
+
+
+class EmailAlreadyRegisteredError(ConflictError):
+    pass

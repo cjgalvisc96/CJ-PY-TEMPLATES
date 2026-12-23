@@ -1,18 +1,22 @@
+{%- macro may(action) %}{% if authorization %}, dependencies=[Depends(require("dummies:{{ action }}"))]{% endif %}{% endmacro -%}
 from fastapi import APIRouter, Depends, Query, status
 
 from {{ module_name }}.core.container import ApplicationContainer
 from {{ module_name }}.presentation.api.dependencies import get_container
 from {{ module_name }}.presentation.api.pagination import PageResponse
+{% if auth -%}
+from {{ module_name }}.presentation.api.security import {{ 'require' if authorization else 'get_principal' }}
+{% endif -%}
 from {{ module_name }}.presentation.api.v1.dummy.serializers import (
     CreateDummyRequest,
     DummyResponse,
     UpdateDummyRequest,
 )
 
-router = APIRouter(prefix="/dummies", tags=["dummies"])
+router = APIRouter(prefix="/dummies", tags=["dummies"]{{ ', dependencies=[Depends(get_principal)]' if auth and not authorization else '' }})
 
 
-@router.post("", response_model=DummyResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=DummyResponse, status_code=status.HTTP_201_CREATED{{ may('write') }})
 async def create_dummy(
     payload: CreateDummyRequest,
     container: ApplicationContainer = Depends(get_container),
@@ -23,7 +27,7 @@ async def create_dummy(
     return DummyResponse.from_output(result)
 
 
-@router.get("", response_model=PageResponse[DummyResponse])
+@router.get("", response_model=PageResponse[DummyResponse]{{ may('read') }})
 async def list_dummies(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -35,7 +39,7 @@ async def list_dummies(
     return PageResponse.from_page(page, DummyResponse.from_output)
 
 
-@router.get("/{dummy_id}", response_model=DummyResponse)
+@router.get("/{dummy_id}", response_model=DummyResponse{{ may('read') }})
 async def get_dummy(
     dummy_id: str,
     container: ApplicationContainer = Depends(get_container),
@@ -46,7 +50,7 @@ async def get_dummy(
     return DummyResponse.from_output(result)
 
 
-@router.patch("/{dummy_id}", response_model=DummyResponse)
+@router.patch("/{dummy_id}", response_model=DummyResponse{{ may('write') }})
 async def update_dummy(
     dummy_id: str,
     payload: UpdateDummyRequest,
@@ -58,7 +62,7 @@ async def update_dummy(
     return DummyResponse.from_output(result)
 
 
-@router.delete("/{dummy_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{dummy_id}", status_code=status.HTTP_204_NO_CONTENT{{ may('delete') }})
 async def delete_dummy(
     dummy_id: str,
     container: ApplicationContainer = Depends(get_container),

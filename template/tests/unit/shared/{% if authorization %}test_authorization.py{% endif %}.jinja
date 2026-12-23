@@ -1,0 +1,21 @@
+import pytest
+
+from {{ module_name }}.contexts.shared.authorization.domain.exceptions import PermissionDeniedError
+from {{ module_name }}.contexts.shared.authorization.infrastructure.rbac import RbacAuthorizer
+
+
+@pytest.mark.parametrize(
+    ("role", "permission"),
+    [("admin", "anything:at-all"), ("member", "dummies:read"), ("member", "dummies:write")],
+)
+def test_granted(role, permission):
+    RbacAuthorizer().require(role, permission)
+
+
+@pytest.mark.parametrize(
+    ("role", "permission"),
+    [("member", "dummies:delete"), ("member", "*"), ("unknown", "dummies:read"), ("", "")],
+)
+def test_denied(role, permission):
+    with pytest.raises(PermissionDeniedError):
+        RbacAuthorizer().require(role, permission)

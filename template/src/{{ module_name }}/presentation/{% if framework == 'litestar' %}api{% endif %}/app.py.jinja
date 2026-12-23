@@ -11,6 +11,10 @@ from {{ module_name }}.core.container import ApplicationContainer, build_contain
 from {{ module_name }}.presentation.api.dependencies import get_container
 from {{ module_name }}.presentation.api.error_handlers import EXCEPTION_HANDLERS
 from {{ module_name }}.presentation.api.health import check_health
+{% if auth -%}
+from {{ module_name }}.presentation.api.security import OPENAPI_COMPONENTS
+from {{ module_name }}.presentation.api.v1.auth.controllers import AuthController
+{% endif -%}
 from {{ module_name }}.presentation.api.v1.dummy.controllers import DummyController
 
 
@@ -33,11 +37,11 @@ def create_app(
     container = container or build_container(settings)
 
     return Litestar(
-        route_handlers=[health, root, Router(path="/api/v1", route_handlers=[DummyController])],
+        route_handlers=[health, root, Router(path="/api/v1", route_handlers=[{{ 'AuthController, ' if auth else '' }}DummyController])],
         state=State({"container": container, "settings": settings}),
         exception_handlers=EXCEPTION_HANDLERS,
         cors_config=CORSConfig(allow_origins=settings.cors_origin_list),
-        openapi_config=OpenAPIConfig(title=settings.app_name, version=__version__),
+        openapi_config=OpenAPIConfig(title=settings.app_name, version=__version__{{ ', components=OPENAPI_COMPONENTS' if auth else '' }}),
         on_shutdown=[database.dispose for database in open_databases(container).values()],
         debug=settings.debug,
     )

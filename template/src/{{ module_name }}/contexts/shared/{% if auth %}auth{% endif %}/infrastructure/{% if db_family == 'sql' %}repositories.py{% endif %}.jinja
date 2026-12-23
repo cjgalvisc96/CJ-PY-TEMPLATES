@@ -1,0 +1,59 @@
+"""User persistence on SQLAlchemy."""
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import EmailAlreadyRegisteredError
+from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+from {{ module_name }}.contexts.shared.auth.infrastructure.models import UserModel
+{%- if authorization %}
+from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+{%- endif %}
+from {{ module_name }}.contexts.shared.infrastructure.sql import current_session
+
+
+def _to_entity(model: UserModel) -> User:
+    return User(
+        id=UserId(model.id),
+        email=model.email,
+        password_hash=model.password_hash,
+{%- if authorization %}
+        role=Role(model.role),
+{%- endif %}
+    )
+
+
+class SqlAlchemyUserRepository(UserRepository):
+    async def add(self, user: User) -> None:
+        model = UserModel(
+            id=user.id.value,
+            email=user.email,
+            password_hash=user.password_hash,
+{%- if authorization %}
+            role=user.role.value,
+{%- endif %}
+        )
+        current_session().add(model)
+        try:
+            await current_session().flush()
+        except IntegrityError as error:  # two registrations at the same moment
+            raise EmailAlreadyRegisteredError("This email address is already registered") from error
+
+    async def get(self, user_id: UserId) -> User | None:
+        model = await current_session().get(UserModel, user_id.value)
+        return None if model is None or model.deleted_at is not None else _to_entity(model)
+
+    async def get_by_email(self, email: str) -> User | None:
+        statement = select(UserModel).where(
+            UserModel.email == email, UserModel.deleted_at.is_(None)
+        )
+        model = (await current_session().scalars(statement)).first()
+        return _to_entity(model) if model else None
+{%- if authorization %}
+
+    async def set_role(self, user: User) -> None:
+        model = await current_session().get_one(UserModel, user.id.value)
+        model.role = user.role.value
+        await current_session().flush()
+{%- endif %}

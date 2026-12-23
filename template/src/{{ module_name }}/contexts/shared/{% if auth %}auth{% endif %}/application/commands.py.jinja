@@ -1,0 +1,83 @@
+"""Write use cases of authentication: register, log in and renew a session."""
+
+import logging
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.shared.auth.application.dto import Credentials, TokenPair, UserOutput
+from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId, normalise_email
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError, EmailAlreadyRegisteredError
+{%- if authorization %}
+from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.shared.domain.exceptions import EntityNotFoundError
+{%- endif %}
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.shared.auth.application.ports import PasswordHasher, TokenService
+    from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+
+logger = logging.getLogger(__name__)
+
+
+class RegisterUserCommand:
+    def __init__(self, repository: UserRepository, hasher: PasswordHasher) -> None:
+        self._repository = repository
+        self._hasher = hasher
+
+    async def execute(self, data: Credentials) -> UserOutput:
+        user = User.register(data.email, await self._hasher.hash(data.password))
+        if await self._repository.get_by_email(user.email):
+            raise EmailAlreadyRegisteredError("This email address is already registered")
+        await self._repository.add(user)
+        logger.info("user.registered", extra={"user_id": user.id.value})
+        return UserOutput.from_entity(user)
+
+
+class LogInCommand:
+    def __init__(
+        self, repository: UserRepository, hasher: PasswordHasher, tokens: TokenService
+    ) -> None:
+        self._repository = repository
+        self._hasher = hasher
+        self._tokens = tokens
+
+    async def execute(self, data: Credentials) -> TokenPair:
+        user = await self._repository.get_by_email(normalise_email(data.email))
+        valid = await self._hasher.verify(data.password, user.password_hash if user else None)
+        if user is None or not valid:
+            # One answer for both, so nobody can find out which addresses are registered.
+            logger.warning("user.login_failed", extra={"user_id": user.id.value if user else None})
+            raise AuthenticationError("Wrong email or password")
+        logger.info("user.logged_in", extra={"user_id": user.id.value})
+        return self._tokens.issue(user)
+
+
+class RefreshTokensCommand:
+    """Trades a refresh token for a new pair, with the user as it is now."""
+
+    def __init__(self, repository: UserRepository, tokens: TokenService) -> None:
+        self._repository = repository
+        self._tokens = tokens
+
+    async def execute(self, refresh_token: str) -> TokenPair:
+        user = await self._repository.get(UserId(self._tokens.verify_refresh(refresh_token)))
+        if user is None:
+            raise AuthenticationError("This user no longer exists")
+        return self._tokens.issue(user)
+{%- if authorization %}
+
+
+class ChangeRoleCommand:
+    """Run by an operator (``task auth:role``): the API offers no way to gain a role."""
+
+    def __init__(self, repository: UserRepository) -> None:
+        self._repository = repository
+
+    async def execute(self, email: str, role: Role) -> UserOutput:
+        user = await self._repository.get_by_email(normalise_email(email))
+        if user is None:
+            raise EntityNotFoundError("User", email)
+        user.role = role
+        await self._repository.set_role(user)
+        logger.info("user.role_changed", extra={"user_id": user.id.value, "role": role.value})
+        return UserOutput.from_entity(user)
+{%- endif %}

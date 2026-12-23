@@ -12,6 +12,9 @@ from {{ module_name }}.core.config import Settings, get_settings
 from {{ module_name }}.core.container import ApplicationContainer, build_container, open_databases
 from {{ module_name }}.presentation.api.error_handlers import register_error_handlers
 from {{ module_name }}.presentation.api.health import check_health
+{% if auth -%}
+from {{ module_name }}.presentation.api.v1.auth.routers import router as auth_router
+{% endif -%}
 from {{ module_name }}.presentation.api.v1.dummy.routers import router as dummy_router
 
 if TYPE_CHECKING:
@@ -57,5 +60,6 @@ def create_app(
     async def root() -> dict[str, str]:
         return {"service": settings.app_name, "docs": "/docs"}
 
-    app.include_router(dummy_router, prefix="/api/v1")
+{% if auth %}    app.include_router(auth_router, prefix="/api/v1")
+{% endif %}    app.include_router(dummy_router, prefix="/api/v1")
     return app
