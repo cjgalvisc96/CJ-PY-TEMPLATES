@@ -27,6 +27,13 @@ vars:
   # Expanded by the shell from .env when a task runs.
   ATLAS_URL: "postgres://$DB_USER:$DB_PASSWORD@db:5432/$DB_NAME?sslmode=disable"
 {%- endif %}
+{%- if auth %}
+  # Shell: registers a throwaway user, logs in and leaves the header with the token in $auth.
+  LOG_IN: |
+    user="{\"email\":\"check-$(date +%s)$RANDOM@example.com\",\"password\":\"only-for-this-check\"}"
+    curl -fsS -o /dev/null -X POST "$api/auth/register" -H 'content-type: application/json' -d "$user"
+    auth="authorization: Bearer $(curl -fsS -X POST "$api/auth/token" -H 'content-type: application/json' -d "$user" | grep -o '"access_token": *"[^"]*"' | cut -d'"' -f4)"
+{%- endif %}
 
 env:
   PYTHONPATH: "src"
@@ -200,15 +207,20 @@ tasks:
       - "{% raw %}{{.COMPOSE}}{% endraw %} exec app /bin/bash"
 
   {{ container }}:smoke:
-    desc: Verify the running stack — /health 200 (database ok) and a dummies round-trip
+    desc: Verify the running stack — /health 200 (database ok){{ ", a login" if auth else '' }} and a dummies round-trip
     cmds:
       - |
         set -e
         base="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}"
         echo "GET /health";  curl -fsS "$base/health"; echo
+        api="$base/api/v1"
+{%- if auth %}
+        echo "POST /api/v1/auth/register and /token"
+        {% raw %}{{.LOG_IN}}{% endraw %}
+{%- endif %}
         echo "POST /api/v1/dummies"
-        curl -fsS -X POST "$base/api/v1/dummies" -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
-        echo "GET /api/v1/dummies"; curl -fsS "$base/api/v1/dummies?limit=1"; echo
+        curl -fsS -X POST "$api/dummies"{{ ' -H "$auth"' if auth else '' }} -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
+        echo "GET /api/v1/dummies"; curl -fsS{{ ' -H "$auth"' if auth else '' }} "$api/dummies?limit=1"; echo
         echo "Stack is healthy."
 
   {{ container }}:prune:
@@ -216,6 +228,16 @@ tasks:
     cmds:
       - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} down -v --remove-orphans 2>/dev/null || true"
       - "{% raw %}{{.COMPOSE}}{% endraw %} down -v --remove-orphans --rmi local"
+{%- if authorization %}
+
+  # --- Users -------------------------------------------------------------------
+  auth:role:
+    desc: Give a registered user a role in the running stack (EMAIL=ana@example.com ROLE=admin)
+    requires:
+      vars: [EMAIL, ROLE]
+    cmds:
+      - '{% raw %}{{.COMPOSE}}{% endraw %} exec app python -m {{ module_name }}.presentation.cli.change_role "{% raw %}{{.EMAIL}}" "{{.ROLE}}{% endraw %}"'
+{%- endif %}
 {%- if migrations == 'alembic' %}
 
   # --- Migrations (Alembic) ----------------------------------------------------
@@ -338,7 +360,7 @@ tasks:
 {%- if observability_engine == 'datadog' %}
     desc: Start the OpenTelemetry Collector that forwards telemetry to Datadog (needs DD_API_KEY)
 {%- else %}
-    desc: Start the OpenTelemetry Collector, Tempo, {{ 'Loki, ' if observability == 'complete' }}Prometheus and Grafana (http://localhost:3000)
+    desc: Start the OpenTelemetry Collector, Tempo, {{ 'Loki, ' if observability == 'complete' else '' }}Prometheus and Grafana (http://localhost:3000)
 {%- endif %}
     deps: [{{ container }}:_check]
     cmds:
@@ -365,16 +387,20 @@ tasks:
           echo "The simulated Datadog is not running. In .env keep OBSERVABILITY_ENABLE=true and DD_SIMULATE=true, then run — task {{ container }}:up"
           exit 1
         }
-        # Create, read and delete a dummy: that produces traces, metrics and log lines.
-        base="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}/api/v1/dummies"
-        id=$(curl -fsS -X POST "$base" -H 'content-type: application/json' -d '{"name":"observability-check"}' | grep -o '"id": *"[^"]*"' | cut -d'"' -f4)
+        # Create, read and update a dummy: that produces traces, metrics and log lines.
+        api="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}/api/v1"
+        base="$api/dummies"
+{%- if auth %}
+        {% raw %}{{.LOG_IN}}{% endraw %}
+{%- endif %}
+        id=$(curl -fsS -X POST "$base"{{ ' -H "$auth"' if auth else '' }} -H 'content-type: application/json' -d '{"name":"observability-check"}' | grep -o '"id": *"[^"]*"' | cut -d'"' -f4)
         [ -n "$id" ] || {
           echo "The API is not answering on $base — task {{ container }}:up"
           exit 1
         }
-        curl -fsS -o /dev/null "$base/$id"
-        curl -fsS -o /dev/null -X DELETE "$base/$id"
-        echo "Sent a create / read / delete round-trip; waiting for it to arrive (up to 90 s)…"
+        curl -fsS -o /dev/null{{ ' -H "$auth"' if auth else '' }} "$base/$id"
+        curl -fsS -o /dev/null -X PATCH{{ ' -H "$auth"' if auth else '' }} "$base/$id" -H 'content-type: application/json' -d '{"description":"checked"}'
+        echo "Sent a create / read / update round-trip; waiting for it to arrive (up to 90 s)…"
         signals="Traces:/api/v0.2/traces Metrics:/api/v2/series{{ ' Logs:/api/v2/logs' if observability == 'complete' else '' }}"
         for attempt in $(seq 1 18); do
           stats=$(curl -fs "$intake/routestats"); report=""; missing=0

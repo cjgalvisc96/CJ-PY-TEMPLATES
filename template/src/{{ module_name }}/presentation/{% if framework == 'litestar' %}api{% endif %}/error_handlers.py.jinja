@@ -9,7 +9,12 @@ from {{ module_name }}.presentation.api.errors import to_http_error
 
 def _handle_domain_error(_: Request, exc: DomainError) -> Response[dict[str, str]]:
     status, body = to_http_error(exc)
+{%- if auth %}
+    headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+    return Response(body, status_code=status, headers=headers)
+{%- else %}
     return Response(body, status_code=status)
+{%- endif %}
 
 
 EXCEPTION_HANDLERS: ExceptionHandlersMap = {DomainError: _handle_domain_error}

@@ -1,0 +1,5 @@
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
+
+
+class PermissionDeniedError(DomainError):
+    """The user is known, but may not do this."""

@@ -1,9 +1,13 @@
+{%- macro may(action, first=false) %}{% if authorization %}{{ '' if first else ', ' }}guards=[require("dummies:{{ action }}")]{% endif %}{% endmacro -%}
 from typing import Annotated
 from litestar import Controller, Request, delete, get, patch, post
 from litestar.params import FromPath, JSONBody, QueryParameter
 
 from {{ module_name }}.presentation.api.dependencies import get_container
 from {{ module_name }}.presentation.api.pagination import PageResponse
+{% if auth -%}
+from {{ module_name }}.presentation.api.security import SECURED, {{ 'require' if authorization else 'authenticated' }}
+{% endif -%}
 from {{ module_name }}.presentation.api.v1.dummy.serializers import (
     CreateDummyRequest,
     DummyResponse,
@@ -14,8 +18,14 @@ from {{ module_name }}.presentation.api.v1.dummy.serializers import (
 class DummyController(Controller):
     path = "/dummies"
     tags = ("dummies",)
+{%- if auth %}
+    security = SECURED
+{%- if not authorization %}
+    guards = (authenticated,)
+{%- endif %}
+{%- endif %}
 
-    @post()
+    @post({{ may('write', first=true) }})
     async def create_dummy(
         self, request: Request, data: JSONBody[CreateDummyRequest]
     ) -> DummyResponse:
@@ -25,7 +35,7 @@ class DummyController(Controller):
             result = await command.execute(data.to_input())
         return DummyResponse.from_output(result)
 
-    @get()
+    @get({{ may('read', first=true) }})
     async def list_dummies(
         self,
         request: Request,
@@ -38,7 +48,7 @@ class DummyController(Controller):
             page = await query.execute(limit=limit, offset=offset)
         return PageResponse.from_page(page, DummyResponse.from_output)
 
-    @get("/{dummy_id:str}")
+    @get("/{dummy_id:str}"{{ may('read') }})
     async def get_dummy(self, request: Request, dummy_id: FromPath[str]) -> DummyResponse:
         container = get_container(request)
         query = container.dummy.get_dummy_query()
@@ -46,7 +56,7 @@ class DummyController(Controller):
             result = await query.execute(dummy_id)
         return DummyResponse.from_output(result)
 
-    @patch("/{dummy_id:str}")
+    @patch("/{dummy_id:str}"{{ may('write') }})
     async def update_dummy(
         self, request: Request, dummy_id: FromPath[str], data: JSONBody[UpdateDummyRequest]
     ) -> DummyResponse:
@@ -56,7 +66,7 @@ class DummyController(Controller):
             result = await command.execute(dummy_id, data.to_input())
         return DummyResponse.from_output(result)
 
-    @delete("/{dummy_id:str}")
+    @delete("/{dummy_id:str}"{{ may('delete') }})
     async def delete_dummy(self, request: Request, dummy_id: FromPath[str]) -> None:
         container = get_container(request)
         command = container.dummy.delete_dummy_command()

@@ -1,0 +1,37 @@
+"""Who is calling{{ ', and whether they may' if authorization else '' }}: the dependencies that protect a route."""
+{% if authorization %}
+from collections.abc import Awaitable, Callable
+{% endif %}
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from {{ module_name }}.contexts.shared.auth.domain.entities import Principal
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+from {{ module_name }}.core.container import ApplicationContainer
+from {{ module_name }}.presentation.api.dependencies import get_container
+
+_bearer = HTTPBearer(auto_error=False, description="The access token of POST /api/v1/auth/token")
+
+
+async def get_principal(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    container: ApplicationContainer = Depends(get_container),
+) -> Principal:
+    """The user behind the access token of the request."""
+    if credentials is None:
+        raise AuthenticationError("This route needs an access token")
+    return container.auth.token_service().verify_access(credentials.credentials)
+{%- if authorization %}
+
+
+def require(permission: str) -> Callable[..., Awaitable[None]]:
+    """A dependency that lets through only the users whose role grants the permission."""
+
+    async def check(
+        principal: Principal = Depends(get_principal),
+        container: ApplicationContainer = Depends(get_container),
+    ) -> None:
+        container.authorization.authorizer().require(principal.role, permission)
+
+    return check
+{%- endif %}

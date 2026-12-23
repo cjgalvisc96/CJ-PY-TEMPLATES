@@ -1,0 +1,159 @@
+"""Authentication{{ ' and authorization' if authorization else '' }} through the API, on the test database."""
+
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+
+import jwt
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+
+from {{ module_name }}.contexts.shared.auth.domain.entities import User
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import EmailAlreadyRegisteredError
+{%- if authorization %}
+from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.shared.domain.exceptions import EntityNotFoundError
+{%- endif %}
+from {{ module_name }}.core.config import Settings
+from {{ module_name }}.presentation.api.app import create_app
+{%- if authorization %}
+from {{ module_name }}.presentation.cli.change_role import change_role
+{%- endif %}
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
+AUTH, DUMMIES = "/api/v1/auth", "/api/v1/dummies"
+ANA = {"email": "ana@example.com", "password": "correct horse battery"}
+
+
+@pytest_asyncio.fixture
+async def client(container) -> AsyncIterator[AsyncClient]:
+    app = create_app(settings=Settings(debug=True), container=container)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+        yield http
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"authorization": f"Bearer {token}"}
+
+
+async def register_and_log_in(client: AsyncClient) -> dict[str, str]:
+    assert (await client.post(f"{AUTH}/register", json=ANA)).status_code == 201
+    response = await client.post(f"{AUTH}/token", json=ANA)
+    assert response.status_code == 200
+    return response.json()
+
+
+async def test_register_log_in_and_read_ones_own_user(client):
+    registered = await client.post(f"{AUTH}/register", json=ANA | {"email": " Ana@Example.com "})
+    assert registered.status_code == 201
+    user = registered.json()
+    assert user["id"].startswith("user-")
+    assert user["email"] == "ana@example.com"
+{%- if authorization %}
+    assert user["role"] == "member"
+{%- endif %}
+    assert "password" not in registered.text
+
+    tokens = (await client.post(f"{AUTH}/token", json=ANA)).json()
+    assert (tokens["token_type"], tokens["expires_in"]) == ("bearer", 15 * 60)
+    me = await client.get(f"{AUTH}/me", headers=bearer(tokens["access_token"]))
+    assert me.status_code == 200
+    assert me.json() == user
+
+
+async def test_an_address_registers_once(client, container):
+    await client.post(f"{AUTH}/register", json=ANA)
+    again = await client.post(f"{AUTH}/register", json=ANA | {"email": "ANA@example.com"})
+    assert again.status_code == 409
+    # and the database refuses the second of two simultaneous registrations
+    with pytest.raises(EmailAlreadyRegisteredError):
+        async with container.shared.unit_of_work().begin():
+            await container.auth.user_repository().add(User.register(ANA["email"], "hash"))
+
+
+@pytest.mark.parametrize("change", [{"password": "too short"}, {"email": "not-an-address"}])
+async def test_registration_validates_its_input(client, change):
+    assert (await client.post(f"{AUTH}/register", json=ANA | change)).status_code in {400, 422}
+
+
+async def test_a_wrong_password_and_an_unknown_user_look_the_same(client):
+    await client.post(f"{AUTH}/register", json=ANA)
+    wrong = await client.post(f"{AUTH}/token", json=ANA | {"password": "wrong"})
+    unknown = await client.post(f"{AUTH}/token", json=ANA | {"email": "bob@example.com"})
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+    assert wrong.headers["www-authenticate"] == "Bearer"
+
+
+async def test_a_refresh_token_buys_new_tokens_and_nothing_else(client):
+    tokens = await register_and_log_in(client)
+    renewed = await client.post(f"{AUTH}/refresh", json={"refresh_token": tokens["refresh_token"]})
+    assert renewed.status_code == 200
+    fresh = bearer(renewed.json()["access_token"])
+    assert (await client.get(f"{AUTH}/me", headers=fresh)).status_code == 200
+
+    swapped = await client.post(f"{AUTH}/refresh", json={"refresh_token": tokens["access_token"]})
+    assert swapped.status_code == 401
+    refresh = bearer(tokens["refresh_token"])
+    assert (await client.get(f"{AUTH}/me", headers=refresh)).status_code == 401
+
+
+async def test_the_tokens_of_a_user_that_is_gone_stop_working(client, container):
+    tokens = container.auth.token_service().issue(User.register("gone@example.com", "hash"))
+    refreshed = await client.post(f"{AUTH}/refresh", json={"refresh_token": tokens.refresh_token})
+    assert refreshed.status_code == 401
+    me = await client.get(f"{AUTH}/me", headers=bearer(tokens.access_token))
+    assert me.status_code == 401
+
+
+async def test_routes_refuse_a_missing_or_invalid_token(client):
+    now = datetime.now(UTC)
+    claims = {
+        "sub": str(User.register(ANA["email"], "hash").id),
+        "iss": Settings().app_name,
+        "aud": "access",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+{%- if authorization %}
+        "role": "admin",
+{%- endif %}
+    }
+    secret = Settings().jwt_secret
+    good = jwt.encode(claims, secret, algorithm="HS256")
+    assert (await client.get(DUMMIES, headers=bearer(good))).status_code == 200
+
+    expired = jwt.encode(claims | {"exp": now - timedelta(minutes=1)}, secret, algorithm="HS256")
+    forged = jwt.encode(claims, "x" * 32, algorithm="HS256")
+    unsigned = jwt.encode(claims, None, algorithm="none")
+    foreign = jwt.encode(claims | {"iss": "another-app"}, secret, algorithm="HS256")
+    for token in (expired, forged, unsigned, foreign, "nonsense"):
+        assert (await client.get(DUMMIES, headers=bearer(token))).status_code == 401
+    assert (await client.get(DUMMIES)).status_code == 401
+    assert (await client.get(DUMMIES, headers={"authorization": "Basic abc"})).status_code == 401
+    assert (await client.get("/health")).status_code == 200
+{%- if authorization %}
+
+
+async def test_a_role_decides_what_a_user_may_do(client, container):
+    member = bearer((await register_and_log_in(client))["access_token"])
+    created = await client.post(DUMMIES, json={"name": "Widget"}, headers=member)
+    assert created.status_code == 201
+    url = f"{DUMMIES}/{created.json()['id']}"
+    assert (await client.get(url, headers=member)).status_code == 200
+    denied = await client.delete(url, headers=member)
+    assert denied.status_code == 403
+    assert denied.json()["error"] == "PermissionDeniedError"
+
+    assert "is now admin" in await change_role(container, ANA["email"], Role.ADMIN)
+    # the old token keeps its role until it expires; a new one has the new role
+    assert (await client.delete(url, headers=member)).status_code == 403
+    admin = bearer((await client.post(f"{AUTH}/token", json=ANA)).json()["access_token"])
+    assert (await client.delete(url, headers=admin)).status_code == 204
+
+
+async def test_only_a_registered_user_can_be_given_a_role(container):
+    with pytest.raises(EntityNotFoundError):
+        await change_role(container, "nobody@example.com", Role.ADMIN)
+{%- endif %}

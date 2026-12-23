@@ -1,0 +1,43 @@
+from pydantic import BaseModel, Field
+
+from {{ module_name }}.contexts.shared.auth.application.dto import Credentials, TokenPair, UserOutput
+
+
+class LogInRequest(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128, repr=False)
+
+    def to_input(self) -> Credentials:
+        return Credentials(email=self.email, password=self.password)
+
+
+class RegisterRequest(LogInRequest):
+    # Length is what makes a password strong; the maximum bounds the cost of hashing it.
+    password: str = Field(min_length=12, max_length=128, repr=False)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(repr=False)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"  # nosec B105
+    expires_in: int
+
+    @classmethod
+    def from_output(cls, dto: TokenPair) -> TokenResponse:
+        return cls.model_validate(dto, from_attributes=True)
+
+
+class UserResponse(BaseModel):
+    id: str
+    email: str
+{%- if authorization %}
+    role: str
+{%- endif %}
+
+    @classmethod
+    def from_output(cls, dto: UserOutput) -> UserResponse:
+        return cls.model_validate(dto, from_attributes=True)

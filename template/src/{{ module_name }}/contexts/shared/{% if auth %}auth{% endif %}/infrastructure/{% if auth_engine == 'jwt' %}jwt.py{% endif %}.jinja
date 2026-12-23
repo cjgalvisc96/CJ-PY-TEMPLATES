@@ -1,0 +1,64 @@
+"""Access and refresh tokens as signed JWTs (HS256): verifying one needs no database."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import jwt
+
+from {{ module_name }}.contexts.shared.auth.application.dto import TokenPair
+from {{ module_name }}.contexts.shared.auth.domain.entities import Principal, User
+from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+
+_ALGORITHM = "HS256"
+
+
+class JwtTokenService:
+    def __init__(self, secret: str, issuer: str, access_minutes: int, refresh_days: int) -> None:
+        self._secret = secret
+        self._issuer = issuer
+        self._access = timedelta(minutes=access_minutes)
+        self._refresh = timedelta(days=refresh_days)
+
+    def issue(self, user: User) -> TokenPair:
+        return TokenPair(
+{%- if authorization %}
+            access_token=self._encode("access", user, self._access, role=user.role.value),
+{%- else %}
+            access_token=self._encode("access", user, self._access),
+{%- endif %}
+            refresh_token=self._encode("refresh", user, self._refresh),
+            expires_in=int(self._access.total_seconds()),
+        )
+
+    def verify_access(self, token: str) -> Principal:
+{%- if authorization %}
+        claims = self._decode("access", token)
+        return Principal(user_id=claims["sub"], role=claims["role"])
+{%- else %}
+        return Principal(user_id=self._decode("access", token)["sub"])
+{%- endif %}
+
+    def verify_refresh(self, token: str) -> str:
+        return self._decode("refresh", token)["sub"]
+
+    def _encode(self, kind: str, user: User, lifetime: timedelta, **claims: str) -> str:
+        now = datetime.now(UTC)
+        # The audience keeps the two kinds apart: a refresh token opens no route.
+        standard = {"sub": user.id.value, "iss": self._issuer, "aud": kind, "iat": now}
+        return jwt.encode(
+            standard | {"exp": now + lifetime} | claims, self._secret, algorithm=_ALGORITHM
+        )
+
+    def _decode(self, kind: str, token: str) -> dict[str, Any]:
+        required = ["exp", "iat", "sub"{% if authorization %}, *(["role"] if kind == "access" else []){% endif %}]
+        try:
+            return jwt.decode(
+                token,
+                self._secret,
+                algorithms=[_ALGORITHM],
+                audience=kind,
+                issuer=self._issuer,
+                options={"require": required},
+            )
+        except jwt.InvalidTokenError as error:
+            raise AuthenticationError("The token is invalid or has expired") from error

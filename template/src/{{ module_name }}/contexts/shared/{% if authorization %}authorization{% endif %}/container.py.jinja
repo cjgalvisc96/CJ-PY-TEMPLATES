@@ -1,0 +1,9 @@
+"""Wires authorization."""
+
+from dependency_injector import containers, providers
+
+from {{ module_name }}.contexts.shared.authorization.infrastructure.rbac import RbacAuthorizer
+
+
+class AuthorizationContainer(containers.DeclarativeContainer):
+    authorizer = providers.Singleton(RbacAuthorizer)

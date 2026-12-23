@@ -111,6 +111,10 @@ Contexts never import each other; they talk through `contexts/shared/contracts/`
 
 Add `presentation/api/v1/<name>/{serializers.py,{{ routes_module }}.py}` and register it in
 `presentation/api/app.py`.
+{%- if authorization %} Protect every route with `require("<name>s:read")` (or `write`, `delete`…) and grant those
+permissions to roles in `contexts/shared/authorization/domain/entities.py`.
+{%- elif auth %} Protect every route as the dummies' ones are ({{ '`Depends(get_principal)`' if framework == 'fastapi' else 'the `authenticated` guard' }}).
+{%- endif %}
 
 ### 7. Tests
 

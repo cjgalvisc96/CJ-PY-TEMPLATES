@@ -23,7 +23,8 @@ for framework in "${frameworks[@]}"; do
   # The generator's variables (OWNER, DB_NAME...) are also settings of the generated
   # app, so they must not leak into its test run.
   (cd "$workdir/demo-$framework" &&
-    env -u APP -u FRAMEWORK -u PYTHON_VERSION -u GIT_REPO -u DB -u DB_NAME -u DB_MIGRATION -u CONTAINER \
+    env -u APP -u FRAMEWORK -u PYTHON_VERSION -u GIT_REPO -u DB -u DB_NAME -u DB_MIGRATION \
+      -u AUTH -u AUTH_ENGINE -u AUTHORIZATION -u AUTHORIZATION_ENGINE -u CONTAINER \
       -u OWNER -u OBSERVABILITY -u OBSERVABILITY_ENGINE -u OUTPUT -u DEST -u DESCRIPTION -u SETUP -u TEMPLATE task check:all)
 done
 echo "All generated projects pass their quality gate: ${frameworks[*]}"

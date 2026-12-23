@@ -6,6 +6,12 @@ from uuid import uuid4
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
+{% if auth -%}
+from {{ module_name }}.contexts.shared.auth.domain.entities import User
+{% endif -%}
+{% if authorization -%}
+from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+{% endif -%}
 from {{ module_name }}.core.config import Settings
 from {{ module_name }}.presentation.api.app import create_app
 
@@ -19,6 +25,14 @@ DUMMIES = "/api/v1/dummies"
 async def client(container) -> AsyncIterator[AsyncClient]:
     app = create_app(settings=Settings(debug=True), container=container)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
+{%- if auth %}
+        user = User.register("admin@example.com", "no-password")
+{%- if authorization %}
+        user.role = Role.ADMIN
+{%- endif %}
+        token = container.auth.token_service().issue(user).access_token
+        http.headers["authorization"] = f"Bearer {token}"
+{%- endif %}
         yield http
 
 

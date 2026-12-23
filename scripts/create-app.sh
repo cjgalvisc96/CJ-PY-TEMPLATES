@@ -5,7 +5,7 @@
 #   task create-app APP=my-app [FRAMEWORK=fastapi|litestar]
 #
 # Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=postgres|mongo
-#           DB_MIGRATION=alembic|atlas
+#           DB_MIGRATION=alembic|atlas  AUTH=true|false  AUTHORIZATION=true|false
 #           CONTAINER=docker|podman  OWNER=local|dev|prod  OBSERVABILITY=simple|complete
 #           OBSERVABILITY_ENGINE=datadog|grafana
 #           OUTPUT=<parent dir> | DEST=<project dir>
@@ -29,6 +29,10 @@ observability="$(printf '%s' "${OBSERVABILITY:-}" | tr '[:upper:]' '[:lower:]')"
 observability_engine="$(printf '%s' "${OBSERVABILITY_ENGINE:-}" | tr '[:upper:]' '[:lower:]')"
 db_name="${DB_NAME:-}"
 db_migration="$(printf '%s' "${DB_MIGRATION:-}" | tr '[:upper:]' '[:lower:]')"
+auth="$(printf '%s' "${AUTH:-}" | tr '[:upper:]' '[:lower:]')"
+auth_engine="$(printf '%s' "${AUTH_ENGINE:-}" | tr '[:upper:]' '[:lower:]')"
+authorization="$(printf '%s' "${AUTHORIZATION:-}" | tr '[:upper:]' '[:lower:]')"
+authorization_engine="$(printf '%s' "${AUTHORIZATION_ENGINE:-}" | tr '[:upper:]' '[:lower:]')"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -38,7 +42,7 @@ usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<version>]
                        [GIT_REPO=github|gitlab] [DB=postgres|mongo] [DB_NAME=<name>]
-                       [DB_MIGRATION=alembic|atlas]
+                       [DB_MIGRATION=alembic|atlas] [AUTH=true|false] [AUTHORIZATION=true|false]
                        [CONTAINER=docker|podman] [OWNER=local|dev|prod]
                        [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana]
                        [OUTPUT=<dir> | DEST=<dir>]
@@ -51,6 +55,10 @@ Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<versi
   DB              postgres | mongo (default: postgres)
   DB_NAME         Database name (default: APP with underscores)
   DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
+  AUTH            true | false: users, registration and login (default: false)
+  AUTH_ENGINE     jwt (default: jwt)
+  AUTHORIZATION   true | false: what each user may do; needs AUTH=true (default: false)
+  AUTHORIZATION_ENGINE  rbac (default: rbac)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           local | dev | prod: the environment (default: local)
   OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
@@ -90,6 +98,24 @@ case "$db_migration" in
   ""|alembic|atlas) ;;
   *) die "unknown DB_MIGRATION '$db_migration' (choose one of: alembic, atlas)" ;;
 esac
+case "$auth" in
+  ""|true|false) ;;
+  *) die "unknown AUTH '$auth' (choose one of: true, false)" ;;
+esac
+case "$auth_engine" in
+  ""|jwt) ;;
+  *) die "unknown AUTH_ENGINE '$auth_engine' (choose one of: jwt)" ;;
+esac
+case "$authorization" in
+  ""|true|false) ;;
+  *) die "unknown AUTHORIZATION '$authorization' (choose one of: true, false)" ;;
+esac
+case "$authorization_engine" in
+  ""|rbac) ;;
+  *) die "unknown AUTHORIZATION_ENGINE '$authorization_engine' (choose one of: rbac)" ;;
+esac
+[ "$authorization" != true ] || [ "$auth" = true ] \
+  || die "AUTHORIZATION=true needs AUTH=true: permissions belong to a user"
 case "$owner" in
   ""|local|dev|prod) ;;
   *) die "unknown OWNER '$owner' (choose one of: local, dev, prod)" ;;
@@ -144,6 +170,10 @@ answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$observability_engine" ] || answers+=(-d "observability_engine=$observability_engine")
 [ -z "$db_name" ] || answers+=(-d "db_name=$db_name")
 [ -z "$db_migration" ] || answers+=(-d "db_migration=$db_migration")
+[ -z "$auth" ] || answers+=(-d "auth=$auth")
+[ -z "$auth_engine" ] || answers+=(-d "auth_engine=$auth_engine")
+[ -z "$authorization" ] || answers+=(-d "authorization=$authorization")
+[ -z "$authorization_engine" ] || answers+=(-d "authorization_engine=$authorization_engine")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")
@@ -160,6 +190,6 @@ echo "Next:"
 echo "  cd $dest"
 [ "$SETUP" != false ] || echo "  task env:create   # install dependencies and seed .env"
 echo "  task check:all    # lint, types, dead code, insecure code, tests + coverage, architecture"
-case "$owner" in ""|local) ;; *) echo "  # set a real DB_PASSWORD in .env: OWNER=$owner refuses the default one" ;; esac
+case "$owner" in ""|local) ;; *) echo "  # set real secrets in .env: OWNER=$owner refuses the default ones" ;; esac
 echo "  task ${container:-docker}:up    # the database and the API on http://localhost:8000"
 echo "  task help"

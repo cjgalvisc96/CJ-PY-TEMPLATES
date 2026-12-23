@@ -48,8 +48,16 @@ def test_get_settings_is_cached_and_feeds_the_container():
     assert container.config.app_name() == settings.app_name
 
 
+SECRETS = {
+    "db_password": "s3cret",
+{%- if auth %}
+    "jwt_secret": "s" * 32,
+{%- endif %}
+}
+
+
 def test_owner_names_the_environment():
-    assert Settings(owner="prod", db_password="s3cret").owner == "prod"
+    assert Settings(owner="prod", **SECRETS).owner == "prod"  # type: ignore[arg-type]
     with pytest.raises(ValidationError):
         Settings(owner="staging")  # type: ignore[arg-type]
 

@@ -28,7 +28,7 @@ trap cleanup EXIT
 
 APP="$app" OUTPUT="$workdir" OWNER=local TEMPLATE=local "$TEMPLATE_DIR/scripts/create-app.sh"
 # The generator's variables are also settings of the generated app: keep them out of it.
-unset APP FRAMEWORK DB DB_NAME DB_MIGRATION CONTAINER OWNER OBSERVABILITY OBSERVABILITY_ENGINE
+unset APP FRAMEWORK DB DB_NAME DB_MIGRATION AUTH AUTH_ENGINE AUTHORIZATION AUTHORIZATION_ENGINE CONTAINER OWNER OBSERVABILITY OBSERVABILITY_ENGINE
 
 cd "$project"
 sed -i -E "s/^(HOST_[A-Z_]+_PORT|DB_PORT)=[0-9]?([0-9]{4})\$/\1=${PORT_PREFIX:-1}\2/" .env

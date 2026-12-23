@@ -18,6 +18,10 @@ dependencies = [
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "dependency-injector>=4.41",
+{%- if auth %}
+    "argon2-cffi>=25.1",
+    "pyjwt>=2.10",
+{%- endif %}
 {%- if db_family == 'sql' %}
     "sqlalchemy[asyncio]>=2.0",
 {%- endif %}
@@ -145,6 +149,20 @@ layers = ["infrastructure", "application", "domain"]
 containers = ["{{ module_name }}.contexts.shared"]
 exhaustive = false
 
+{% if auth -%}
+[[tool.importlinter.contracts]]
+name = "Authentication{{ ' and authorization' if authorization else '' }} layering"
+type = "layers"
+layers = ["infrastructure", "application", "domain"]
+containers = [
+    "{{ module_name }}.contexts.shared.auth",
+{%- if authorization %}
+    "{{ module_name }}.contexts.shared.authorization",
+{%- endif %}
+]
+exhaustive = false
+
+{% endif -%}
 [[tool.importlinter.contracts]]
 name = "Dummy context layering"
 type = "layers"
@@ -170,6 +188,12 @@ type = "forbidden"
 source_modules = [
     "{{ module_name }}.contexts.shared.domain",
     "{{ module_name }}.contexts.shared.contracts",
+{%- if auth %}
+    "{{ module_name }}.contexts.shared.auth.domain",
+{%- endif %}
+{%- if authorization %}
+    "{{ module_name }}.contexts.shared.authorization.domain",
+{%- endif %}
     "{{ module_name }}.contexts.dummy.domain",
 ]
 forbidden_modules = [
@@ -215,5 +239,13 @@ forbidden_modules = ["{{ framework }}"]
 name = "Presentation depends on application, not infrastructure"
 type = "forbidden"
 source_modules = ["{{ module_name }}.presentation"]
-forbidden_modules = ["{{ module_name }}.contexts.dummy.infrastructure"]
+forbidden_modules = [
+    "{{ module_name }}.contexts.dummy.infrastructure",
+{%- if auth %}
+    "{{ module_name }}.contexts.shared.auth.infrastructure",
+{%- endif %}
+{%- if authorization %}
+    "{{ module_name }}.contexts.shared.authorization.infrastructure",
+{%- endif %}
+]
 allow_indirect_imports = true

@@ -1,0 +1,11 @@
+"""Role-based access control: a user has one role, and the role has the permissions."""
+
+from {{ module_name }}.contexts.shared.authorization.domain.entities import ROLE_PERMISSIONS, Role
+from {{ module_name }}.contexts.shared.authorization.domain.exceptions import PermissionDeniedError
+
+
+class RbacAuthorizer:
+    def require(self, role: str, permission: str) -> None:
+        granted = ROLE_PERMISSIONS[Role(role)] if role in set(Role) else frozenset()
+        if "*" not in granted and permission not in granted:
+            raise PermissionDeniedError(f"The role {role!r} does not grant {permission!r}")

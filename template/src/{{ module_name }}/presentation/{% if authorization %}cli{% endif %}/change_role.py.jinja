@@ -1,0 +1,40 @@
+"""Give a user a role: ``python -m {{ module_name }}.presentation.cli.change_role <email> <role>``.
+
+A command for operators, not a route: whoever can run it already has access to the servers.
+"""
+
+import argparse
+import asyncio
+
+from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.shared.domain.exceptions import DomainError
+from {{ module_name }}.core.container import ApplicationContainer, build_container
+
+
+async def change_role(container: ApplicationContainer, email: str, role: Role) -> str:
+    async with container.shared.unit_of_work().begin():
+        user = await container.auth.change_role_command().execute(email, role)
+    return f"{user.email} is now {user.role}. It applies from their next access token on."
+
+
+async def _run(email: str, role: Role) -> str:
+    container = build_container()
+    try:
+        return await change_role(container, email, role)
+    finally:
+        await container.shared.database().dispose()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Give a user a role.")
+    parser.add_argument("email")
+    parser.add_argument("role", type=Role, choices=list(Role))
+    arguments = parser.parse_args()
+    try:
+        print(asyncio.run(_run(arguments.email, arguments.role)))
+    except DomainError as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

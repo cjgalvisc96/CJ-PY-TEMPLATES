@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Any, Literal, Self
 from urllib.parse import quote_plus
 
-from pydantic import model_validator
+from pydantic import {{ "Field, " if auth else '' }}model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,15 +32,29 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_pool_max_overflow: int = 20
 {%- endif %}
+{%- if auth %}
+
+    # Signs the access and refresh tokens; whoever knows it can be any user.
+    jwt_secret: str = Field(default="changeme-only-for-local-development", min_length=32)
+    jwt_access_minutes: int = 15
+    jwt_refresh_days: int = 7
+{%- endif %}
 
     # Telemetry is exported over OTLP; set OBSERVABILITY_ENABLE=false to turn it off.
     observability_enable: bool = True
     otel_exporter_otlp_endpoint: str = "http://localhost:4317"
 
     @model_validator(mode="after")
-    def _refuse_the_development_password(self) -> Self:
-        if self.owner != "local" and self.db_password == "changeme":  # nosec B105
-            raise ValueError("DB_PASSWORD is the development default: set a real one")
+    def _refuse_the_development_secrets(self) -> Self:
+        secrets = {
+            "DB_PASSWORD": self.db_password,
+{%- if auth %}
+            "JWT_SECRET": self.jwt_secret,
+{%- endif %}
+        }
+        defaults = [name for name, value in secrets.items() if value.lower().startswith("changeme")]
+        if self.owner != "local" and defaults:
+            raise ValueError(f"{', '.join(defaults)}: set a real value, not the development default")
         return self
 
     @property

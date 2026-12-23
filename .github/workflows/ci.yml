@@ -24,7 +24,7 @@ jobs:
       - run: shellcheck scripts/*.sh
 
   born-green:
-    name: Gate (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.observability }}, ${{ matrix.engine }}, OWNER=${{ matrix.owner }})
+    name: Gate (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.observability }}, ${{ matrix.engine }}, OWNER=${{ matrix.owner }} ${{ matrix.options }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,6 +38,9 @@ jobs:
         include:
           - {framework: fastapi, db: postgres, observability: complete, engine: datadog, migration: atlas, owner: local}
           - {framework: fastapi, db: mongo, observability: complete, engine: datadog, migration: alembic, owner: prod}
+          - {framework: fastapi, db: postgres, observability: complete, engine: datadog, migration: alembic, owner: local, options: "AUTH=true AUTHORIZATION=true"}
+          - {framework: litestar, db: postgres, observability: complete, engine: datadog, migration: atlas, owner: local, options: "AUTH=true"}
+          - {framework: litestar, db: mongo, observability: complete, engine: datadog, migration: alembic, owner: local, options: "AUTH=true AUTHORIZATION=true"}
     services:
       mongo: # used by the DB=mongo jobs only
         image: ${{ matrix.db == 'mongo' && 'mongo:8' || '' }}
@@ -54,7 +57,7 @@ jobs:
       - run: >-
           task test FRAMEWORK=${{ matrix.framework }} DB=${{ matrix.db }}
           DB_MIGRATION=${{ matrix.migration }} OBSERVABILITY=${{ matrix.observability }}
-          OBSERVABILITY_ENGINE=${{ matrix.engine }} OWNER=${{ matrix.owner }}
+          OBSERVABILITY_ENGINE=${{ matrix.engine }} OWNER=${{ matrix.owner }} ${{ matrix.options }}
 
   security:
     name: Security of a generated app (${{ matrix.gate }})
@@ -73,7 +76,7 @@ jobs:
         working-directory: ${{ runner.temp }}/demo
 
   stack:
-    name: Stack (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.engine }}, ${{ matrix.container }})
+    name: Stack (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.engine }}, ${{ matrix.container }} ${{ matrix.options }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -81,6 +84,8 @@ jobs:
         include:
           - {framework: fastapi, db: postgres, migration: alembic, engine: datadog, container: docker}
           - {framework: litestar, db: postgres, migration: atlas, engine: grafana, container: docker}
+          - {framework: fastapi, db: postgres, migration: atlas, engine: datadog, container: docker, options: "AUTH=true AUTHORIZATION=true"}
+          - {framework: litestar, db: mongo, migration: alembic, engine: datadog, container: docker, options: "AUTH=true AUTHORIZATION=true"}
           - {framework: litestar, db: mongo, migration: alembic, engine: datadog, container: docker}
           - {framework: fastapi, db: mongo, migration: alembic, engine: grafana, container: podman}
     steps:
@@ -93,7 +98,7 @@ jobs:
       - run: >-
           task test:stack FRAMEWORK=${{ matrix.framework }} DB=${{ matrix.db }}
           DB_MIGRATION=${{ matrix.migration }} OBSERVABILITY_ENGINE=${{ matrix.engine }}
-          CONTAINER=${{ matrix.container }}
+          CONTAINER=${{ matrix.container }} ${{ matrix.options }}
 
   update:
     name: Update a generated project

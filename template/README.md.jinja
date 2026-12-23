@@ -26,11 +26,25 @@ Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) an
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Liveness + database check (`503` when degraded) |
+{%- if auth %}
+| `POST` | `/api/v1/auth/register` | Create a user |
+| `POST` | `/api/v1/auth/token` | Log in: an access and a refresh token |
+| `POST` | `/api/v1/auth/refresh` | Exchange the refresh token for new ones |
+| `GET` | `/api/v1/auth/me` | Who is calling |
+{%- endif %}
 | `POST` | `/api/v1/dummies` | Create a dummy |
 | `GET` | `/api/v1/dummies?limit=&offset=` | List dummies (paginated) |
 | `GET` | `/api/v1/dummies/{id}` | Get one dummy |
 | `PATCH` | `/api/v1/dummies/{id}` | Update a dummy |
-| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy |
+| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy{{ ' (administrators only)' if authorization else '' }} |
+{%- if auth %}
+
+Every `/api/v1` endpoint needs `Authorization: Bearer <access token>`, except
+registering, logging in and refreshing.
+{%- if authorization %} New users are
+members; `task auth:role EMAIL=you@example.com ROLE=admin` makes one an administrator.
+{%- endif %}
+{%- endif %}
 {%- if framework == 'fastapi' %}
 
 Interactive docs: <http://localhost:8000/docs>.
