@@ -169,6 +169,19 @@ running locally with a few minutes of traffic.
 
 ![Logs](docs/screenshots/logs.png)
 
+### With login, permissions and GitOps
+
+From a project generated with `AUTH=true AUTHORIZATION=true GITOPS=true`. The complete set, with every page
+in full, is in [`docs/screenshots/dev/`](docs/screenshots/dev).
+
+**A member may not delete**; after `task auth:role EMAIL=ana@example.com ROLE=admin` the same request answers `204`
+
+![A member's delete is refused](docs/screenshots/dev/authorization-member-403.png)
+
+**Argo CD** running the `dev` overlay on a local cluster, migrations included
+
+![The application in Argo CD](docs/screenshots/dev/argocd-tree.png)
+
 ### Datadog, simulated locally
 
 The dashboards above are from `OBSERVABILITY_ENGINE=grafana`. With the default engine,
