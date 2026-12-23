@@ -18,12 +18,14 @@ workdir="$(mktemp -d "${TMPDIR:-/tmp}/template-test.XXXXXX")"
 trap 'rm -rf "$workdir"' EXIT
 
 for framework in "${frameworks[@]}"; do
+  # A long name on purpose: it is part of many lines, which must still fit.
+  app="demo-long-service-name-$framework"
   echo "================ $framework ================"
-  APP="demo-$framework" FRAMEWORK="$framework" OUTPUT="$workdir" TEMPLATE=local \
+  APP="$app" FRAMEWORK="$framework" OUTPUT="$workdir" TEMPLATE=local \
     "$TEMPLATE_DIR/scripts/create-app.sh"
   # The generator's variables (OWNER, DB_NAME...) are also settings of the generated
   # app, so they must not leak into its test run.
-  (cd "$workdir/demo-$framework"
+  (cd "$workdir/$app"
     unset APP FRAMEWORK PYTHON_VERSION GIT_REPO DB DB_NAME DB_MIGRATION AUTH AUTH_ENGINE AUTHORIZATION AUTHORIZATION_ENGINE CONTAINER OWNER OBSERVABILITY OBSERVABILITY_ENGINE INFRA INFRA_ENGINE GITOPS GITOPS_ENGINE OUTPUT DEST DESCRIPTION SETUP TEMPLATE
     task check:all)
 done
