@@ -5,7 +5,7 @@ description: >-
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
   template, e.g. `/create-app APP=my-app` or `/create-app APP=my-app FRAMEWORK=litestar`.
-argument-hint: APP=<name> [FRAMEWORK=fastapi|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo] [DB_NAME=<name>] [DB_MIGRATION=alembic|atlas] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> [FRAMEWORK=fastapi|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|aurora|mongo|clickhouse|oracle|sqlserver, or several: postgres,clickhouse] [DB_NAME=<name>] [DB_MIGRATION=alembic|atlas] [AUTH=true|false] [AUTHORIZATION=true|false] [INFRA=true|false] [INFRA_ENGINE=terragrunt|opentofu] [GITOPS=true|false] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -24,9 +24,13 @@ Arguments: `$ARGUMENTS`
 | `FRAMEWORK` | `fastapi` or `litestar`. Default: `fastapi`. |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
 | `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `gitlab`. |
-| `DB` | `postgres` or `mongo`. Default: `postgres`. |
+| `DB` | `postgres`, `aurora`, `mongo`, `clickhouse`, `oracle` or `sqlserver`; or several separated by commas, the main one first. Default: `postgres`. |
 | `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. |
-| `DB_MIGRATION` | Migration tool for PostgreSQL: `alembic` (Python revisions) or `atlas` (versioned SQL, Atlas Community edition). Default: `alembic`. Ignored by MongoDB. |
+| `DB_MIGRATION` | Migration tool for SQL databases: `alembic` (Python revisions) or `atlas` (versioned SQL, Atlas Community edition; PostgreSQL and Aurora only). Default: `alembic`. Ignored by MongoDB. |
+| `AUTH`, `AUTH_ENGINE` | `true` or `false`: users and login; the engine is `jwt`. Default: `true`. |
+| `AUTHORIZATION`, `AUTHORIZATION_ENGINE` | `true` or `false`: what each user may do; the engine is `rbac`. Needs `AUTH`. Default: `true`. |
+| `INFRA`, `INFRA_ENGINE` | `true` or `false`: AWS infrastructure in `infra/`; the engine is `terragrunt` or `opentofu`. Default: `false`, `terragrunt`. |
+| `GITOPS`, `GITOPS_ENGINE` | `true` or `false`: Kubernetes manifests in `gitops/`; the engine is `argo`. Default: `false`. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
 | `OWNER` | Environment: `local`, `dev` or `prod`. Default: `local`. |
 | `OBSERVABILITY` | `simple` (HTTP traces and metrics, one dashboard) or `complete` (adds database spans, logs, a `/metrics` endpoint and more dashboards). Default: `complete`. |
@@ -76,7 +80,11 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
   a clone whose `origin` remote is on GitHub and no `GIT_REPO` was given, suggest `github`.
 - Add `-d db=<DB>`, `-d db_name=<DB_NAME>`, `-d container=<CONTAINER>`, `-d owner=<OWNER>` and
   `-d observability=<OBSERVABILITY>` when given (lowercase). Likewise
-  `-d observability_engine=<OBSERVABILITY_ENGINE>` and `-d db_migration=<DB_MIGRATION>`.
+  `-d observability_engine=<OBSERVABILITY_ENGINE>`, `-d db_migration=<DB_MIGRATION>`, `-d auth=…`,
+  `-d auth_engine=…`, `-d authorization=…`, `-d authorization_engine=…`, `-d infra=…`, `-d infra_engine=…`,
+  `-d gitops=…` and `-d gitops_engine=…`.
+- For several databases, the first one is `-d db=<first>` and the others are a list:
+  `-d 'extra_dbs=[clickhouse, mongo]'`.
   Only these frameworks and databases exist: for any other, say so and stop.
 - Add `-d description="<DESCRIPTION>"` when one was given.
 - Prefix the command with `SETUP=false ` when the user asked for files only.
@@ -120,5 +128,6 @@ task                     # every task
 Mention that `dummy` is an example bounded context to copy, rename or delete, that the project
 carries its own agent harness (`.harness/`, linked from `.claude/`) with rules, skills
 (`add-bounded-context`, `add-use-case`) and specialists (`architect`, `tester`), and that
-`task template:update` brings later template versions into it. With `OWNER=dev` or `prod`, add that
+`task template:update` brings later template versions into it. With `INFRA` or `GITOPS`, point to
+`docs/deployment.md`, whose first steps (accounts, approvals) only a person can do. With `OWNER=dev` or `prod`, add that
 `DB_PASSWORD` in `.env` must be changed first: the app refuses to start on the default one.

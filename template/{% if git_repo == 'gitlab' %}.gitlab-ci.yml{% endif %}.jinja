@@ -44,6 +44,12 @@
 
 stages:
   - check
+  # On the default branch only: one image, and that same image from dev to prod.
+  - publish
+{%- if infra or gitops %}
+  - dev
+  - prod
+{%- endif %}
 
 workflow:
   rules:
@@ -140,4 +146,125 @@ migrations:
     - for attempt in $(seq 60); do uv run alembic current > /dev/null 2>&1 && break; sleep 2; done
 {%- endif %}
     - task alembic:check
+{%- endif %}
+{%- if infra %}
+
+infra:
+  stage: check
+  extends: .tools
+  script:
+    - task infra:validate
+{%- endif %}
+{%- if gitops %}
+
+gitops:
+  stage: check
+  extends: .tools
+  script:
+    - task gitops:validate
+{%- endif %}
+{%- if infra or gitops %}
+
+# The deployment tools of mise.toml.
+.tools:
+  image: docker.io/jdxcode/mise:2026.12.15-debian
+  cache: []
+  before_script:
+    - mise trust --quiet && mise install --quiet && mise use --global --quiet task@3
+    - eval "$(mise env --shell bash)"
+{%- endif %}
+{%- if infra %}
+
+# Become the deploy role of infra/account with a token of this job: no stored keys.
+.aws:
+  id_tokens:
+    AWS_TOKEN:
+      aud: sts.amazonaws.com
+  variables:
+    AWS_ROLE_ARN: $AWS_DEPLOY_ROLE
+    AWS_REGION: us-east-1
+    AWS_WEB_IDENTITY_TOKEN_FILE: /tmp/aws-token
+{%- endif %}
+
+image:
+  stage: publish
+  image: docker:29
+  services:
+    - docker:29-dind
+  interruptible: false
+  cache: []
+{%- if infra %}
+  extends: .aws
+{%- endif %}
+  rules:
+{%- if infra %}
+    # Nothing to deploy to until infra/account is applied: docs/deployment.md.
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $AWS_DEPLOY_ROLE
+{%- else %}
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+{%- endif %}
+  before_script:
+{%- if infra %}
+    - apk add --quiet aws-cli
+    - printf '%s' "$AWS_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+    - registry="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+    - aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+    - repository="$registry/{{ app_name }}"
+{%- else %}
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - repository="$CI_REGISTRY_IMAGE"
+{%- endif %}
+  script:
+    # A tag is written once: running this again for the same commit reuses its image.
+    - |
+      if ! docker manifest inspect "$repository:$CI_COMMIT_SHA" > /dev/null 2>&1; then
+        docker build --file {{ container_file }} --target prod --tag "$repository:$CI_COMMIT_SHA" .
+        docker push "$repository:$CI_COMMIT_SHA"
+      fi
+    - echo "IMAGE=$repository:$CI_COMMIT_SHA" > image.env
+  artifacts:
+    reports:
+      dotenv: image.env
+{%- if infra or gitops %}
+
+.deploy:
+  extends: {{ '[.tools, .aws]' if infra else '.tools' }}
+  interruptible: false
+  resource_group: $ENVIRONMENT # one at a time
+  timeout: 90 minutes
+  environment:
+    name: $ENVIRONMENT
+{%- if infra_engine == 'terragrunt' and infra %}
+  variables:
+    TG_NON_INTERACTIVE: "true"
+{%- endif %}
+  script:
+{%- if infra %}
+    - printf '%s' "$AWS_TOKEN" > "$AWS_WEB_IDENTITY_TOKEN_FILE"
+    - export TF_VAR_external_passwords="${EXTERNAL_PASSWORDS:-{\}}"
+    - task infra:apply ENV="$ENVIRONMENT"{{ ' IMAGE="$IMAGE"' if not gitops else '' }} -- -input=false -auto-approve
+{%- endif %}
+{%- if gitops %}
+    # Allow it in Settings > CI/CD > Job token permissions: "Allow Git push requests to the repository".
+    - git remote set-url origin "https://gitlab-ci-token:$CI_JOB_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git"
+    - git config user.name "GitLab CI" && git config user.email "ci@$CI_SERVER_HOST"
+    - task gitops:release ENV="$ENVIRONMENT" IMAGE="$IMAGE"
+{%- endif %}
+
+deploy:dev:
+  stage: dev
+  extends: .deploy
+  variables:
+    ENVIRONMENT: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH{{ ' && $AWS_DEPLOY_ROLE' if infra else '' }}
+
+deploy:prod:
+  stage: prod
+  extends: .deploy
+  variables:
+    ENVIRONMENT: prod
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH{{ ' && $AWS_DEPLOY_ROLE' if infra else '' }}
+      when: manual # somebody presses the button
 {%- endif %}

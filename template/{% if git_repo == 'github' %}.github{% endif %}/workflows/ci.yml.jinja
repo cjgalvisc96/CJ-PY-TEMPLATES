@@ -1,10 +1,9 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  workflow_call: # by cd.yml, on every push to main
 
 permissions:
   contents: read
@@ -38,6 +37,12 @@ jobs:
           - check:security
           - check:image
           - docs:build
+{%- if infra %}
+          - infra:check
+{%- endif %}
+{%- if gitops %}
+          - gitops:check
+{%- endif %}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

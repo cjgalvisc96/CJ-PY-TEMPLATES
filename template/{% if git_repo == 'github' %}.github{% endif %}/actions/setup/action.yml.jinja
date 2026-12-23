@@ -12,6 +12,10 @@ runs:
     - run: sudo apt-get update --quiet && sudo apt-get install --yes --quiet unixodbc
       shell: bash
 {%- endif %}
+{%- if infra or gitops %}
+    # The deployment tools of mise.toml.
+    - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+{%- endif %}
     # --locked: fail when uv.lock does not match pyproject.toml, instead of updating it.
     - run: uv sync --locked
       shell: bash

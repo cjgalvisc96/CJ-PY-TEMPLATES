@@ -44,6 +44,16 @@ FROM base AS prod
 RUN apt-get update && apt-get upgrade --yes && rm -rf /var/lib/apt/lists/* \
     && pip uninstall --yes --root-user-action=ignore pip \
     && useradd --create-home --uid 1000 appuser
+{%- if infra %}
+# The certificates of the AWS databases, so that connections to them are verified (<DB>_TLS=true).
+ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /tmp/rds.pem
+RUN cat /tmp/rds.pem >> /etc/ssl/certs/ca-certificates.crt && rm /tmp/rds.pem
+{%- endif %}
+{%- if migrations == 'atlas' and (infra or gitops) %}
+# The deployment runs the migrations with this same image.
+COPY --from=docker.io/arigaio/atlas:1.4.8-community /atlas /usr/local/bin/atlas
+COPY migrations ./migrations
+{%- endif %}
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder --chown=appuser /app /app
 USER appuser

@@ -26,11 +26,25 @@ Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) an
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Liveness + database check (`503` when degraded) |
+{%- if auth %}
+| `POST` | `/api/v1/auth/register` | Create a user |
+| `POST` | `/api/v1/auth/token` | Log in: an access and a refresh token |
+| `POST` | `/api/v1/auth/refresh` | Exchange the refresh token for new ones |
+| `GET` | `/api/v1/auth/me` | Who is calling |
+{%- endif %}
 | `POST` | `/api/v1/dummies` | Create a dummy |
 | `GET` | `/api/v1/dummies?limit=&offset=` | List dummies (paginated) |
 | `GET` | `/api/v1/dummies/{id}` | Get one dummy |
 | `PATCH` | `/api/v1/dummies/{id}` | Update a dummy |
-| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy |
+| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy{{ ' (administrators only)' if authorization else '' }} |
+{%- if auth %}
+
+Every `/api/v1` endpoint needs `Authorization: Bearer <access token>`, except
+registering, logging in and refreshing.
+{%- if authorization %} New users are
+members; `task auth:role EMAIL=you@example.com ROLE=admin` makes one an administrator.
+{%- endif %}
+{%- endif %}
 {%- if framework == 'fastapi' %}
 
 Interactive docs: <http://localhost:8000/docs>.
@@ -56,6 +70,12 @@ src/{{ module_name }}/
 │       └── container.py       # binds each port to its adapter
 └── presentation/api/      # {{ framework_title }}: the only place the web framework is imported
 tests/                     # unit (fakes) · integration (database + real HTTP) · architecture
+{%- if infra %}
+infra/                     # AWS as code: {{ 'Terragrunt' if infra_engine == 'terragrunt' else 'OpenTofu' }}, one folder per environment
+{%- endif %}
+{%- if gitops %}
+gitops/                    # Kubernetes manifests, applied by Argo CD
+{%- endif %}
 docs/                      # the documentation site (task docs:serve)
 observability/             # {{ 'OpenTelemetry Collector forwarding to Datadog' if observability_engine == 'datadog' else 'local OpenTelemetry Collector, Tempo, ' ~ ('Loki, ' if observability == 'complete' else '') ~ 'Prometheus, Grafana' }}
 ```
@@ -63,8 +83,8 @@ observability/             # {{ 'OpenTelemetry Collector forwarding to Datadog' 
 ## Documentation
 
 `task docs:serve` serves the full documentation on <http://127.0.0.1:8001>:
-architecture and its rules, development workflow, and operations (containers, database,
-configuration, observability).
+architecture and its rules, development workflow, operations (containers, database,
+configuration, observability) and deployment.
 
 Observability is on by default: `task {{ container }}:up` also starts the stack that receives {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }}
 {%- if observability_engine == 'datadog' %} — a local simulated Datadog until you set `DD_API_KEY` and `DD_SIMULATE=false`

@@ -13,3 +13,5 @@ site/
 docs/
 observability/
 .image.tar
+infra/
+gitops/

@@ -143,6 +143,33 @@ authorization_engine:
   default: rbac
   when: "{{ authorization }}"
 
+infra:
+  type: bool
+  help: Infrastructure as code for AWS (dev and prod), which also runs locally on floci
+  default: false
+
+infra_engine:
+  type: str
+  help: Infrastructure tool
+  choices:
+    Terragrunt, running Terraform: terragrunt
+    OpenTofu: opentofu
+  default: terragrunt
+  when: "{{ infra }}"
+
+gitops:
+  type: bool
+  help: Kubernetes manifests, synced from this repository (the API then runs on Kubernetes, not on ECS)
+  default: false
+
+gitops_engine:
+  type: str
+  help: GitOps tool
+  choices:
+    Argo CD: argo
+  default: argo
+  when: "{{ gitops }}"
+
 container:
   type: str
   help: Container engine used by the local stack
@@ -306,6 +333,19 @@ container_file:
   type: str
   when: false
   default: "{{ 'Containerfile' if container == 'podman' else 'Dockerfile' }}"
+
+# Where the pipeline pushes the image. With infra it is the ECR repository of infra/account.
+registry:
+  type: str
+  when: false
+  default: >-
+    {{ ('CHANGE-ME.dkr.ecr.us-east-1.amazonaws.com/' ~ app_name) if infra
+    else {'github': 'ghcr.io/CHANGE-ME/', 'gitlab': 'registry.gitlab.com/CHANGE-ME/'}[git_repo] ~ app_name }}
+
+repository_url:
+  type: str
+  when: false
+  default: "https://{{ {'github': 'github.com', 'gitlab': 'gitlab.com'}[git_repo] }}/CHANGE-ME/{{ app_name }}.git"
 
 repository_class:
   type: str

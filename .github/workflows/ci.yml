@@ -24,7 +24,7 @@ jobs:
       - run: shellcheck scripts/*.sh
 
   born-green:
-    name: Gate (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.observability }}, ${{ matrix.engine }}, OWNER=${{ matrix.owner }})
+    name: Gate (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.observability }}, ${{ matrix.engine }}, OWNER=${{ matrix.owner }} ${{ matrix.options }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,6 +38,11 @@ jobs:
         include:
           - {framework: fastapi, db: postgres, observability: complete, engine: datadog, migration: atlas, owner: local}
           - {framework: fastapi, db: mongo, observability: complete, engine: datadog, migration: alembic, owner: prod}
+          - {framework: litestar, db: aurora, observability: simple, engine: grafana, migration: atlas, owner: local, options: "AUTHORIZATION=false"}
+          - {framework: fastapi, db: clickhouse, observability: complete, engine: datadog, migration: alembic, owner: local}
+          - {framework: litestar, db: oracle, observability: complete, engine: grafana, migration: alembic, owner: local, options: "AUTH=false"}
+          - {framework: fastapi, db: sqlserver, observability: complete, engine: datadog, migration: alembic, owner: local}
+          - {framework: fastapi, db: "postgres,clickhouse,oracle", observability: complete, engine: datadog, migration: alembic, owner: local, options: "INFRA=true GITOPS=true GIT_REPO=github"}
     services:
       mongo: # used by the DB=mongo jobs only
         image: ${{ matrix.db == 'mongo' && 'mongo:8' || '' }}
@@ -54,7 +59,7 @@ jobs:
       - run: >-
           task test FRAMEWORK=${{ matrix.framework }} DB=${{ matrix.db }}
           DB_MIGRATION=${{ matrix.migration }} OBSERVABILITY=${{ matrix.observability }}
-          OBSERVABILITY_ENGINE=${{ matrix.engine }} OWNER=${{ matrix.owner }}
+          OBSERVABILITY_ENGINE=${{ matrix.engine }} OWNER=${{ matrix.owner }} ${{ matrix.options }}
 
   security:
     name: Security of a generated app (${{ matrix.gate }})
@@ -83,6 +88,9 @@ jobs:
           - {framework: litestar, db: postgres, migration: atlas, engine: grafana, container: docker}
           - {framework: litestar, db: mongo, migration: alembic, engine: datadog, container: docker}
           - {framework: fastapi, db: mongo, migration: alembic, engine: grafana, container: podman}
+          - {framework: fastapi, db: "clickhouse,postgres", migration: alembic, engine: datadog, container: docker}
+          - {framework: litestar, db: oracle, migration: alembic, engine: datadog, container: docker}
+          - {framework: fastapi, db: sqlserver, migration: alembic, engine: datadog, container: docker}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,6 +102,35 @@ jobs:
           task test:stack FRAMEWORK=${{ matrix.framework }} DB=${{ matrix.db }}
           DB_MIGRATION=${{ matrix.migration }} OBSERVABILITY_ENGINE=${{ matrix.engine }}
           CONTAINER=${{ matrix.container }}
+
+  deployment:
+    name: Deployment (${{ matrix.options }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # `up` deploys to a local AWS (floci) or Kubernetes, and `check` needs neither
+          - {options: "INFRA=true GIT_REPO=github", check: "infra:check infra:cost", up: "infra:up"}
+          - {options: "INFRA=true INFRA_ENGINE=opentofu DB=aurora DB_MIGRATION=atlas", check: "infra:check infra:cost", up: "infra:up"}
+          - {options: "GITOPS=true GIT_REPO=github", check: "gitops:check", up: "gitops:up"}
+          - {options: "INFRA=true GITOPS=true GIT_REPO=github", check: "infra:check infra:cost gitops:check", up: "gitops:up"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task create-app APP=demo OUTPUT="$RUNNER_TEMP" TEMPLATE=local ${{ matrix.options }}
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          working_directory: ${{ runner.temp }}/demo
+      - run: |
+          if [ -d .github ]; then
+            docker run --rm -v "$PWD:/src:ro" -w /src docker.io/rhysd/actionlint:1.7.12
+          fi
+          task ${{ matrix.check }} ENV=prod
+        working-directory: ${{ runner.temp }}/demo
+      - run: task ${{ matrix.up }}
+        working-directory: ${{ runner.temp }}/demo
 
   update:
     name: Update a generated project
