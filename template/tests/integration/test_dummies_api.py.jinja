@@ -87,6 +87,15 @@ async def test_list_dummies_is_paginated(client):
     assert (await client.get(DUMMIES)).json()["total"] == 3
 
 
+async def test_dummies_are_listed_in_the_order_they_were_created(client):
+    # Quick enough for several to get the same creation time from the database.
+    names = [f"Widget {number}" for number in range(10)]
+    for name in names:
+        await client.post(DUMMIES, json={"name": name})
+    listed = (await client.get(DUMMIES, params={"limit": 10})).json()["items"]
+    assert [dummy["name"] for dummy in listed] == names
+
+
 async def test_domain_errors_become_http_errors(client):
     missing = f"{DUMMIES}/dummy-{uuid4()}"
     not_found = await client.get(missing)
