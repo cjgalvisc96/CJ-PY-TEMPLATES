@@ -13,6 +13,11 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 DUMMIES = "/api/v1/dummies"
+CHECKS = {
+{%- for d in databases %}
+    "{{ d.provider }}": "ok",
+{%- endfor %}
+}
 
 
 @pytest_asyncio.fixture
@@ -25,7 +30,7 @@ async def client(container) -> AsyncIterator[AsyncClient]:
 async def test_health_and_root(client):
     health = await client.get("/health")
     assert health.status_code == 200
-    assert health.json() == {"status": "ok", "checks": {"database": "ok"}}
+    assert health.json() == {"status": "ok", "checks": CHECKS}
     root = await client.get("/")
     assert root.status_code == 200
     assert root.json()["service"] == Settings().app_name
@@ -39,7 +44,7 @@ async def test_health_reports_degraded_database(client, container):
     health = await client.get("/health")
     assert health.status_code == 503
     # the cause is logged, never shown to the caller
-    assert health.json() == {"status": "degraded", "checks": {"database": "error"}}
+    assert health.json() == {"status": "degraded", "checks": CHECKS | {"database": "error"}}
 
 
 async def test_dummy_crud_roundtrip(client):

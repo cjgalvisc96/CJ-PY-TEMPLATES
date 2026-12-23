@@ -1,11 +1,17 @@
-from sqlalchemy import String, Text
+{%- set string, text = ('Unicode', 'UnicodeText') if db == 'sqlserver' else ('String', 'Text') -%}
+from sqlalchemy import {{ string }}, {{ text }}
 from sqlalchemy.orm import Mapped, mapped_column
 
-from {{ module_name }}.contexts.shared.infrastructure.database import BaseModel
+from {{ module_name }}.contexts.shared.infrastructure.sql import BaseModel
 
 
 class DummyModel(BaseModel):
     __tablename__ = "dummies"
 
-    name: Mapped[str] = mapped_column(String(200))
-    description: Mapped[str] = mapped_column(Text, default="")
+    name: Mapped[str] = mapped_column({{ string }}(200))
+{%- if db == 'oracle' %}
+    # Oracle stores an empty string as NULL.
+    description: Mapped[str | None] = mapped_column({{ text }}, default="")
+{%- else %}
+    description: Mapped[str] = mapped_column({{ text }}, default="")
+{%- endif %}

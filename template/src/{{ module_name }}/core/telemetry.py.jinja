@@ -20,14 +20,15 @@ from opentelemetry.exporter.otlp.proto.grpc.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 {%- if complete %}
-{%- if db_family == 'sql' %}
+{%- if has_sql %}
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
-{%- elif db_family == 'mongo' %}
+{%- endif %}
+{%- if has_mongo %}
 from opentelemetry.instrumentation.pymongo import PymongoInstrumentor
 {%- endif %}
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.logs import set_logger_provider
-{%- if db_family == 'sql' %}
+{%- if has_sql %}
 from opentelemetry.metrics import Observation
 {%- endif %}
 from opentelemetry.sdk.logs import LoggerProvider
@@ -40,13 +41,13 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 if TYPE_CHECKING:
-{%- if complete and db_family == 'sql' %}
+{%- if complete and has_sql %}
     from sqlalchemy.ext.asyncio import AsyncEngine
 {% endif %}
     from {{ module_name }}.core.config import Settings
 
 
-def configure_telemetry(settings: Settings{{ ', engine: AsyncEngine' if complete and db_family == 'sql' }}) -> bool:
+def configure_telemetry(settings: Settings{{ ', engines: list[AsyncEngine]' if complete and has_sql }}) -> bool:
     """Install the global telemetry providers; return whether telemetry is on."""
     if not settings.observability_enable:
         return False
@@ -78,14 +79,15 @@ def configure_telemetry(settings: Settings{{ ', engine: AsyncEngine' if complete
     logging.getLogger().addHandler(handler)
 
     # Database: one client span per {{ 'statement' if db_family == 'sql' else 'operation' }}, inside the request's trace.
-{%- if db_family == 'sql' %}
-    SQLAlchemyInstrumentor().instrument(engine=engine.sync_engine)
+{%- if has_sql %}
+    SQLAlchemyInstrumentor().instrument(engines=[engine.sync_engine for engine in engines])
     # The instrumentation reports used and idle connections; this adds the pool's limit.
     limit = settings.db_pool_size + settings.db_pool_max_overflow
     metrics.get_meter(__name__).create_observable_gauge(
         "db.client.connections.max", callbacks=[lambda _: [Observation(limit)]]
     )
-{%- elif db_family == 'mongo' %}
+{%- endif %}
+{%- if has_mongo %}
     PymongoInstrumentor().instrument()
 {%- endif %}
 {%- endif %}

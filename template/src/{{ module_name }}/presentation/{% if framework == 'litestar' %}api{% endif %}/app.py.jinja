@@ -7,7 +7,7 @@ from litestar.openapi import OpenAPIConfig
 
 from {{ module_name }} import __version__
 from {{ module_name }}.core.config import Settings, get_settings
-from {{ module_name }}.core.container import ApplicationContainer, build_container
+from {{ module_name }}.core.container import ApplicationContainer, build_container, open_databases
 from {{ module_name }}.presentation.api.dependencies import get_container
 from {{ module_name }}.presentation.api.error_handlers import EXCEPTION_HANDLERS
 from {{ module_name }}.presentation.api.health import check_health
@@ -31,7 +31,6 @@ def create_app(
 ) -> Litestar:
     settings = settings or get_settings()
     container = container or build_container(settings)
-    database = container.shared.database()
 
     return Litestar(
         route_handlers=[health, root, Router(path="/api/v1", route_handlers=[DummyController])],
@@ -39,6 +38,6 @@ def create_app(
         exception_handlers=EXCEPTION_HANDLERS,
         cors_config=CORSConfig(allow_origins=settings.cors_origin_list),
         openapi_config=OpenAPIConfig(title=settings.app_name, version=__version__),
-        on_shutdown=[database.dispose],
+        on_shutdown=[database.dispose for database in open_databases(container).values()],
         debug=settings.debug,
     )

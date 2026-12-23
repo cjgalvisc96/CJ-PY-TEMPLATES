@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from {{ module_name }} import __version__
 from {{ module_name }}.core.config import Settings, get_settings
-from {{ module_name }}.core.container import ApplicationContainer, build_container
+from {{ module_name }}.core.container import ApplicationContainer, build_container, open_databases
 from {{ module_name }}.presentation.api.error_handlers import register_error_handlers
 from {{ module_name }}.presentation.api.health import check_health
 from {{ module_name }}.presentation.api.v1.dummy.routers import router as dummy_router
@@ -27,7 +27,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
-        await container.shared.database().dispose()
+        for database in open_databases(container).values():
+            await database.dispose()
 
     app = FastAPI(
         title=settings.app_name,

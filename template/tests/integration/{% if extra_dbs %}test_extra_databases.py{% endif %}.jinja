@@ -1,0 +1,37 @@
+"""The databases next to the main one: wired, reported by /health, each with its unit of work."""
+
+{% if db_family == 'mongo' -%}
+import pytest
+{% endif -%}
+{% if extra_dbs | reject('equalto', 'mongo') | list -%}
+from sqlalchemy import select
+
+from {{ module_name }}.contexts.shared.infrastructure.sql import current_session
+{% endif -%}
+from {{ module_name }}.core.container import open_databases
+
+
+def test_every_database_is_open(container):
+    assert list(open_databases(container)) == [
+{%- for d in databases %}
+        "{{ d.provider }}",
+{%- endfor %}
+    ]
+{%- for d in databases if not d.main %}
+
+
+async def test_{{ d.engine }}_has_its_own_unit_of_work(container):
+    async with container.shared.{{ d.uow }}().begin():
+{%- if d.family == 'sql' %}
+        assert await current_session().scalar(select(1)) == 1
+{%- else %}
+        assert container.shared.{{ d.provider }}().collection("things").name == "things"
+{%- endif %}
+{%- endfor %}
+{%- if db_family == 'mongo' %}
+
+
+async def test_sql_repositories_need_a_unit_of_work():
+    with pytest.raises(RuntimeError):
+        current_session()
+{%- endif %}

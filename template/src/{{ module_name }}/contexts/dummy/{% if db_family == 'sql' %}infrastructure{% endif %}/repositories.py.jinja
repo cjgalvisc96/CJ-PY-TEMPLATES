@@ -7,11 +7,11 @@ from sqlalchemy import func, select
 from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
 from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
 from {{ module_name }}.contexts.dummy.infrastructure.models import DummyModel
-from {{ module_name }}.contexts.shared.infrastructure.database import current_session
+from {{ module_name }}.contexts.shared.infrastructure.sql import current_session
 
 
 def _to_entity(model: DummyModel) -> Dummy:
-    return Dummy(id=DummyId(model.id), name=model.name, description=model.description)
+    return Dummy(id=DummyId(model.id), name=model.name, description=model.description{% if db == 'oracle' %} or ""{% endif %})
 
 
 class SqlAlchemyDummyRepository(DummyRepository):

@@ -1,3 +1,40 @@
+{%- set odbc = 'sqlserver' in [db] + extra_dbs %}
+{%- macro install_odbc() %}
+{%- if odbc %}
+  before_script:
+    # What Microsoft's ODBC driver for SQL Server needs from the system.
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends unixodbc libgssapi-krb5-2 > /dev/null
+    - !reference [default, before_script]
+{%- endif %}
+{%- endmacro %}
+{%- macro database() %}
+  services:
+    - name: {{ {'postgres': 'postgres:17-alpine', 'aurora': 'postgres:17-alpine', 'mongo': 'mongo:8', 'clickhouse': 'clickhouse/clickhouse-server:26.8', 'oracle': 'gvenzl/oracle-free:23-slim-faststart', 'sqlserver': 'mcr.microsoft.com/mssql/server:2025-latest'}[db] }}
+      alias: db
+  variables:
+    DB_HOST: db
+{%- if db in ['postgres', 'aurora'] %}
+    POSTGRES_DB: {{ db_name }}
+    POSTGRES_USER: {{ module_name }}
+    POSTGRES_PASSWORD: changeme
+{%- elif db == 'mongo' %}
+    MONGO_INITDB_ROOT_USERNAME: {{ module_name }}
+    MONGO_INITDB_ROOT_PASSWORD: changeme
+{%- elif db == 'clickhouse' %}
+    CLICKHOUSE_DB: {{ db_name }}
+    CLICKHOUSE_USER: {{ module_name }}
+    CLICKHOUSE_PASSWORD: changeme
+{%- elif db == 'oracle' %}
+    ORACLE_PASSWORD: changeme
+    ORACLE_DATABASE: {{ db_name }}
+    APP_USER: {{ module_name }}
+    APP_USER_PASSWORD: changeme
+{%- elif db == 'sqlserver' %}
+    ACCEPT_EULA: "Y"
+    MSSQL_SA_PASSWORD: Changeme-1
+    DB_NAME: tempdb # always there; the real one is created by the local stack only
+{%- endif %}
+{%- endmacro %}
 # Every gate is its own job: they run in parallel in a single stage and report
 # independently, so one failure never hides another. Each job runs the same
 # Taskfile target you run locally.
@@ -62,15 +99,10 @@ architecture:
 
 tests:
   stage: check
-{%- if db == 'mongo' %}
-  services:
-    - name: mongo:8
-      alias: db
-  variables:
-    MONGO_INITDB_ROOT_USERNAME: {{ module_name }}
-    MONGO_INITDB_ROOT_PASSWORD: changeme
-    DB_HOST: db
+{%- if db_family == 'mongo' %}
+{{- database() }}
 {%- endif %}
+{{- install_odbc() }}
   script:
     - task test:coverage
   coverage: '/Total coverage: (\d+\.\d+)%/'
@@ -100,14 +132,12 @@ security:
 
 migrations:
   stage: check
-  services:
-    - name: postgres:17-alpine
-      alias: db
-  variables:
-    POSTGRES_DB: {{ db_name }}
-    POSTGRES_USER: {{ module_name }}
-    POSTGRES_PASSWORD: changeme
-    DB_HOST: db
+{{- database() }}
+{{- install_odbc() }}
   script:
+{%- if db in ['oracle', 'sqlserver', 'clickhouse'] %}
+    # GitLab waits for the port to open, not for the database to be ready.
+    - for attempt in $(seq 60); do uv run alembic current > /dev/null 2>&1 && break; sleep 2; done
+{%- endif %}
     - task alembic:check
 {%- endif %}

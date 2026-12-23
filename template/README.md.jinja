@@ -2,14 +2,14 @@
 
 {{ description }}
 
-A **modular monolith** on **{{ framework_title }}** and **{{ db_title }}**: bounded contexts, each
+A **modular monolith** on **{{ framework_title }}** and **{{ db_titles }}**: bounded contexts, each
 layered as domain → application → infrastructure.
 
 ## Quick start
 
 ```bash
 task env:create          # uv sync + seed .env from .env.example
-task {{ container }}:up           # {{ db_title }} and the API on http://localhost:8000
+task {{ container }}:up           # {{ db_titles }} and the API on http://localhost:8000
 task {{ container }}:smoke        # /health + a dummies round-trip against the running stack
 {%- if db_family != 'sql' %}
 task test:db             # the {{ db_title }} the integration tests run against

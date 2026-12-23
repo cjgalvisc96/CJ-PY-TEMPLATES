@@ -2,24 +2,31 @@
 
 from dependency_injector import containers, providers
 
-from {{ module_name }}.contexts.shared.infrastructure.database import Database, UnitOfWork
 from {{ module_name }}.contexts.shared.infrastructure.event_bus import InMemoryEventPublisher
+{%- if has_mongo %}
+from {{ module_name }}.contexts.shared.infrastructure.mongo import MongoDatabase, MongoUnitOfWork
+{%- endif %}
+{%- if has_sql %}
+from {{ module_name }}.contexts.shared.infrastructure.sql import SqlDatabase, SqlUnitOfWork
+{%- endif %}
 
 
 class SharedContainer(containers.DeclarativeContainer):
     config = providers.Configuration()
-
-    database = providers.Singleton(
-        Database,
-{%- if db_family == 'sql' %}
-        dsn=config.database_dsn,
+{% for d in databases %}
+    {{ d.provider }} = providers.Singleton(
+{%- if d.family == 'sql' %}
+        SqlDatabase,
+        dsn=config.{{ d.provider }}_dsn,
         echo=config.db_echo,
         pool_size=config.db_pool_size,
         max_overflow=config.db_pool_max_overflow,
-{%- elif db_family == 'mongo' %}
-        dsn=config.database_dsn,
-        name=config.db_name,
+{%- else %}
+        MongoDatabase,
+        dsn=config.{{ d.provider }}_dsn,
+        name=config.{{ d.var }}_name,
 {%- endif %}
     )
-    unit_of_work = providers.Factory(UnitOfWork, database=database)
+    {{ d.uow }} = providers.Factory({{ 'Sql' if d.family == 'sql' else 'Mongo' }}UnitOfWork, database={{ d.provider }})
+{%- endfor %}
     event_publisher = providers.Singleton(InMemoryEventPublisher)

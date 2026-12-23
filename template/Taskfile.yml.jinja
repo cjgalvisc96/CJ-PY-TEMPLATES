@@ -116,7 +116,7 @@ tasks:
       - "{% raw %}{{.PY}}{% endraw %} ruff format {% raw %}{{.SRC}}{% endraw %} tests"
 
   # --- Tests -------------------------------------------------------------------
-{%- if db_family != 'sql' %}
+{%- if db_family == 'mongo' %}
   test:db:
     desc: Start the local {{ db_title }} that the integration tests run against
     deps: [{{ container }}:_check]
@@ -164,7 +164,7 @@ tasks:
       - "[ -f .env ] || cp .env.example .env"
 
   {{ container }}:up:
-    desc: "Build and start the local stack: {{ db_title }} and the API (hot reload)"
+    desc: "Build and start the local stack: {{ db_titles }} and the API (hot reload)"
     deps: [{{ container }}:_check]
     cmds:
       # Unless OBSERVABILITY_ENABLE=false the API exports telemetry, so its collector starts
@@ -179,7 +179,7 @@ tasks:
           echo "Observability is on → Grafana http://localhost:${HOST_GRAFANA_PORT:-3000}"
 {%- endif %}
         fi
-      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait db app"
+      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait {{ databases | map(attribute='service') | join(' ') }} app"
       - echo "API is up → http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}  (logs — task {{ container }}:logs)"
 
   {{ container }}:down:

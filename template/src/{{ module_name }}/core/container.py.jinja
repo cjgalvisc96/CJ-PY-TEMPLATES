@@ -1,5 +1,7 @@
 """ApplicationContainer — the composition root."""
 
+from typing import Any
+
 from dependency_injector import containers, providers
 
 from {{ module_name }}.contexts.dummy.container import DummyContainer
@@ -18,3 +20,13 @@ def build_container(settings: Settings | None = None) -> ApplicationContainer:
     container = ApplicationContainer()
     container.config.from_dict((settings or get_settings()).as_provider_dict())
     return container
+
+
+def open_databases(container: ApplicationContainer) -> dict[str, Any]:
+    """Every database of the application, by the name ``/health`` reports it under."""
+    shared = container.shared
+    return {
+{%- for d in databases %}
+        "{{ d.provider }}": shared.{{ d.provider }}(),
+{%- endfor %}
+    }

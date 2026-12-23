@@ -2,7 +2,7 @@
 
 from atlas_provider_sqlalchemy.ddl import print_ddl
 
-from {{ module_name }}.contexts.shared.infrastructure.database import Base
+from {{ module_name }}.contexts.shared.infrastructure.sql import Base
 from {{ module_name }}.core import container  # noqa: F401 — importing it registers every model
 
 print_ddl("postgresql", [Base])

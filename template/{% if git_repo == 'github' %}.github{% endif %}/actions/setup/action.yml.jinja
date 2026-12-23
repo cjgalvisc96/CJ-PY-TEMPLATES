@@ -7,6 +7,11 @@ runs:
       with:
         enable-cache: true
     - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+{%- if 'sqlserver' in [db] + extra_dbs %}
+    # Microsoft's ODBC driver for SQL Server needs it.
+    - run: sudo apt-get update --quiet && sudo apt-get install --yes --quiet unixodbc
+      shell: bash
+{%- endif %}
     # --locked: fail when uv.lock does not match pyproject.toml, instead of updating it.
     - run: uv sync --locked
       shell: bash

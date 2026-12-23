@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest_asyncio
 
-from {{ module_name }}.contexts.shared.infrastructure.database import Base
+from {{ module_name }}.contexts.shared.infrastructure.sql import Base
 from {{ module_name }}.core.config import Settings
 from {{ module_name }}.core.container import ApplicationContainer, build_container
 
@@ -15,12 +15,25 @@ if TYPE_CHECKING:
 
 # Tests are always a local run, whatever environment .env describes.
 os.environ["OWNER"] = "local"
+{%- if 'mongo' in extra_dbs %}
+
+
+async def _pong() -> bool:
+    return True
+{%- endif %}
 
 
 @pytest_asyncio.fixture
 async def container(tmp_path) -> AsyncIterator[ApplicationContainer]:
     container = build_container(Settings(debug=True))
     container.config.database_dsn.from_value(f"sqlite+aiosqlite:///{tmp_path / 'test.db'}")
+{%- for d in databases if not d.main %}
+{%- if d.family == 'sql' %}
+    container.config.{{ d.provider }}_dsn.from_value("sqlite+aiosqlite:///:memory:")
+{%- else %}
+    container.shared.{{ d.provider }}().ping = _pong  # no server needed
+{%- endif %}
+{%- endfor %}
     database = container.shared.database()
     async with database.engine.begin() as connection:
         # Importing the container imported every model, so the metadata is complete.
@@ -48,11 +61,24 @@ if TYPE_CHECKING:
 
 # Tests are always a local run, whatever environment .env describes.
 os.environ["OWNER"] = "local"
+{%- if 'mongo' in extra_dbs %}
+
+
+async def _pong() -> bool:
+    return True
+{%- endif %}
 
 
 @pytest_asyncio.fixture
 async def container() -> AsyncIterator[ApplicationContainer]:
     container = build_container(Settings(debug=True, db_name=f"test_{uuid4().hex}"))
+{%- for d in databases if not d.main %}
+{%- if d.family == 'sql' %}
+    container.config.{{ d.provider }}_dsn.from_value("sqlite+aiosqlite:///:memory:")
+{%- else %}
+    container.shared.{{ d.provider }}().ping = _pong  # no server needed
+{%- endif %}
+{%- endfor %}
     database = container.shared.database()
     yield container
     await database.drop()

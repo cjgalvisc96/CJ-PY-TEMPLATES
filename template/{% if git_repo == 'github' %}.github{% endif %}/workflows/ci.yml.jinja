@@ -44,44 +44,21 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: task {% raw %}${{ matrix.gate }}{% endraw %}
-{%- if db == 'mongo' %}
+{%- if db_family == 'mongo' or migrations == 'alembic' %}
+{%- set gate = 'test:coverage' if db_family == 'mongo' else 'alembic:check' %}
 
-  tests:
-    name: test:coverage
+  # The gate that needs a real {{ db_title }}: the one of the local stack.
+  database:
+    name: {{ gate }}
     runs-on: ubuntu-latest
-    services:
-      db:
-        image: mongo:8
-        env:
-          MONGO_INITDB_ROOT_USERNAME: {{ module_name }}
-          MONGO_INITDB_ROOT_PASSWORD: changeme
-        ports:
-          - 27017:27017
+    env:
+      OWNER: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: task test:coverage
-{%- elif migrations == 'alembic' %}
-
-  migrations:
-    name: alembic:check
-    runs-on: ubuntu-latest
-    services:
-      db:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: {{ db_name }}
-          POSTGRES_USER: {{ module_name }}
-          POSTGRES_PASSWORD: changeme
-        ports:
-          - 5432:5432
-        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: task alembic:check
+      - run: cp .env.example .env
+      - run: docker compose --file {{ compose_file }} up --detach --wait db
+      - run: task {{ gate }}
 {%- endif %}

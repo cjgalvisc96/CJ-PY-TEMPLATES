@@ -2,7 +2,7 @@ import pytest
 
 from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
 from {{ module_name }}.contexts.dummy.infrastructure.models import DummyModel
-from {{ module_name }}.contexts.shared.infrastructure.database import BaseModel, Database, current_session
+from {{ module_name }}.contexts.shared.infrastructure.sql import BaseModel, SqlDatabase, current_session
 from {{ module_name }}.core.config import Settings
 
 
@@ -12,13 +12,13 @@ async def test_repositories_need_a_unit_of_work():
 
 
 async def test_database_ping():
-    database = Database("sqlite+aiosqlite:///:memory:")
+    database = SqlDatabase("sqlite+aiosqlite:///:memory:")
     assert await database.ping() is True
     await database.dispose()
 
 
 def test_database_sizes_the_pool_for_server_databases():
-    database = Database(Settings().database_dsn, pool_size=3, max_overflow=1)
+    database = SqlDatabase(Settings().database_dsn, pool_size=3, max_overflow=1)
     assert database.engine.pool.size() == 3  # type: ignore[attr-defined]
 
 

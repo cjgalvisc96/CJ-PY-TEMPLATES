@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 type Document = dict[str, Any]
 
 
-class Database:
+class MongoDatabase:
     def __init__(self, dsn: str, name: str) -> None:
         self._name = name
         self._client: AsyncMongoClient[Document] = AsyncMongoClient(dsn)  # connects on first use
@@ -33,7 +33,7 @@ class Database:
         await self._client.close()
 
 
-class UnitOfWork:
+class MongoUnitOfWork:
     """The boundary of one operation.
 
     MongoDB writes are atomic per document, which is all a single-aggregate use
@@ -42,7 +42,7 @@ class UnitOfWork:
     requires a replica set).
     """
 
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: MongoDatabase) -> None:
         self._database = database
 
     @asynccontextmanager

@@ -49,11 +49,11 @@ contexts/<name>/
 2. **`application/`** — use cases that depend only on the domain interfaces.
 {%- if db_family == 'sql' %}
 3. **`infrastructure/`** — a SQLAlchemy model extending the shared `BaseModel`
-   (`contexts/shared/infrastructure/database.py`: prefixed id, timestamps, soft delete) and the
+   (`contexts/shared/infrastructure/sql.py`: prefixed id, timestamps, soft delete) and the
    repository, which works on `current_session()`.
 {%- elif db == 'mongo' %}
-3. **`infrastructure/`** — the repository, built on `Database.collection(...)`
-   (`contexts/shared/infrastructure/database.py`).
+3. **`infrastructure/`** — the repository, built on `MongoDatabase.collection(...)`
+   (`contexts/shared/infrastructure/mongo.py`).
 {%- endif %}
 
 ### 3. Schema

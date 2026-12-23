@@ -1,0 +1,15 @@
+"""Finds Microsoft's ODBC driver for SQL Server."""
+
+import platform
+from pathlib import Path
+
+import mssql_python_odbc
+
+
+def odbc_driver() -> str:
+    """The driver that ships as a Python package, or the name of one installed on the system."""
+    machine = {"aarch64": "arm64"}.get(platform.machine(), platform.machine())
+    drivers = Path(mssql_python_odbc.get_libs_dir()).glob(
+        f"linux/debian_ubuntu/{machine}/lib/libmsodbcsql*"
+    )
+    return next(map(str, drivers), "ODBC Driver 18 for SQL Server")

@@ -5,15 +5,15 @@
 `task {{ container }}:up` builds the image and starts everything with {{ 'Podman' if container == 'podman' else 'Docker' }} Compose:
 
 {% if migrations == 'alembic' -%}
-1. **{{ db_title }}**
+1. **{{ db_titles }}**
 2. **Alembic** applies the revisions in `migrations/versions/`
 3. **API** with hot reload on http://localhost:8000
 {%- elif migrations == 'atlas' -%}
-1. **{{ db_title }}**
+1. **{{ db_titles }}**
 2. **Atlas** applies the versioned SQL in `migrations/versions/`
 3. **API** with hot reload on http://localhost:8000
 {%- else -%}
-1. **{{ db_title }}**
+1. **{{ db_titles }}**
 2. **API** with hot reload on http://localhost:8000
 {%- endif %}
 
@@ -44,9 +44,11 @@ to the database.
 Autogeneration covers tables, columns, indexes and constraints. Views, triggers, functions and
 procedures are hand-written: `task alembic:new`, then `op.execute("CREATE VIEW …")` in
 `upgrade()` and the matching `DROP` in `downgrade()`.
+{%- if db in ['postgres', 'aurora'] %}
 
 This project was generated with `DB_MIGRATION=alembic`; `atlas` generates versioned SQL files
 applied by Atlas instead.
+{%- endif %}
 {%- elif migrations == 'atlas' -%}
 The schema lives in versioned SQL files under `migrations/versions/`, applied by
 [Atlas](https://atlasgo.io/) (Community edition, Apache 2.0). `atlas:diff` uses
@@ -72,6 +74,42 @@ Alembic revisions instead.
 MongoDB needs no migrations: collections appear on first write. Create indexes where the
 context that owns the collection is wired.
 {%- endif %}
+{%- if db == 'oracle' %}
+
+Oracle stores an empty string as `NULL`, so declare text that may be empty as nullable, as
+`DummyModel.description` is. An index on a time-zone column becomes an expression index, which
+Alembic always sees as a change: avoid them.
+{%- elif db == 'sqlserver' %}
+
+Text columns use `Unicode` and `UnicodeText`: SQL Server's plain `String` loses characters outside
+its code page. The local container is the free Developer edition, which production may not use.
+{%- elif db == 'clickhouse' %}
+
+ClickHouse is built for analytics and gives up some guarantees. There are **no transactions**: a unit
+of work cannot undo the statements that ran before an error. There are **no unique constraints**
+either. Updating or deleting single rows works but is slow, so prefer inserting. `alembic:check`
+notices a changed column type only when the model uses ClickHouse's own types.
+{%- endif %}
+{%- if extra_dbs %}
+
+### Several databases
+
+The app's own tables live in {{ db_title }}, the main database. The others are connected, checked by
+`/health` and ready for a context to use:
+
+| Database | Settings | In the container | Unit of work |
+|---|---|---|---|
+{%- for d in databases %}
+| {{ d.title }} | `{{ d.env }}_*` | `shared.{{ d.provider }}` | `shared.{{ d.uow }}` |
+{%- endfor %}
+
+A repository that works on another database runs inside that database's unit of work. One unit of
+work covers one database: nothing is atomic across two.
+{%- if has_sql %} Migrations cover the main database
+only: give the models of another one their own `DeclarativeBase`, and create its tables with that
+database's tools.
+{%- endif %}
+{%- endif %}
 
 ## Configuration
 
@@ -80,9 +118,11 @@ Everything is configured through environment variables (`.env` locally — see
 
 | Variable | Purpose |
 |----------|---------|
-| `OWNER` | The environment: `local`, `dev` or `prod` — attached to traces and metrics. Outside `local` the app refuses to start on the default `DB_PASSWORD` |
-| `LOG_LEVEL` | Log level of the JSON logs |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | {{ db_title }} connection |
+| `OWNER` | The environment: `local`, `dev` or `prod` — attached to traces and metrics. Outside `local` the app refuses to start on the development passwords |
+| `LOG_LEVEL` | Log level of the JSON logs |{%- for d in databases %}
+| `{{ d.env }}_HOST`, `{{ d.env }}_PORT`, `{{ d.env }}_NAME`, `{{ d.env }}_USER`, `{{ d.env }}_PASSWORD` | {{ d.title }} connection |
+| `{{ d.env }}_TLS` | `true` encrypts the connection to {{ d.title }} and verifies the server (default `false`) |
+{%- endfor %}
 | `CORS_ALLOW_ORIGINS` | Comma-separated allowed origins |
 | `OBSERVABILITY_ENABLE` | Export {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }} (default `true`; `false` turns it off) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to export them (OTLP/gRPC) |

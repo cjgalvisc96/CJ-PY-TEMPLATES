@@ -9,7 +9,7 @@ from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
 if TYPE_CHECKING:
     from pymongo.asynchronous.collection import AsyncCollection
 
-    from {{ module_name }}.contexts.shared.infrastructure.database import Database, Document
+    from {{ module_name }}.contexts.shared.infrastructure.mongo import Document, MongoDatabase
 
 _ACTIVE = {"deleted_at": None}
 
@@ -21,7 +21,7 @@ def _to_entity(document: Document) -> Dummy:
 
 
 class MongoDummyRepository(DummyRepository):
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: MongoDatabase) -> None:
         self._database = database
 
     @property

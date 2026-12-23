@@ -3,6 +3,8 @@
 import logging
 from typing import TYPE_CHECKING
 
+from {{ module_name }}.core.container import open_databases
+
 if TYPE_CHECKING:
     from {{ module_name }}.core.container import ApplicationContainer
 
@@ -11,12 +13,13 @@ logger = logging.getLogger(__name__)
 
 async def check_health(container: ApplicationContainer) -> tuple[bool, dict[str, object]]:
     checks: dict[str, str] = {}
-    try:
-        await container.shared.database().ping()
-        checks["database"] = "ok"
-    except Exception:
-        # The endpoint is public: the cause (hosts, users) goes to the logs only.
-        logger.warning("health.database_unavailable", exc_info=True)
-        checks["database"] = "error"
+    for name, database in open_databases(container).items():
+        try:
+            await database.ping()
+            checks[name] = "ok"
+        except Exception:
+            # The endpoint is public: the cause (hosts, users) goes to the logs only.
+            logger.warning("health.database_unavailable", exc_info=True, extra={"database": name})
+            checks[name] = "error"
     healthy = all(value == "ok" for value in checks.values())
     return healthy, {"status": "ok" if healthy else "degraded", "checks": checks}

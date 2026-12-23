@@ -1,0 +1,59 @@
+{%- set string, text = ('Unicode', 'UnicodeText') if db == 'sqlserver' else ('String', 'Text') -%}
+{%- set timestamp = {'oracle': 'TIMESTAMP(timezone=True)', 'clickhouse': 'DateTime64(6, "UTC")'}.get(db, 'sa.DateTime(timezone=True)') -%}
+"""baseline: dummies
+
+Every table carries the shared base columns (id, timestamps, soft delete) declared by
+BaseModel in contexts/shared/infrastructure/sql.py.
+
+Revision ID: 0001
+Revises:
+Create Date: 2026-01-01 00:00:00
+"""
+
+import sqlalchemy as sa
+from alembic import op
+{%- if db == 'clickhouse' %}
+from clickhouse_connect.cc_sqlalchemy.datatypes.sqltypes import DateTime64, Nullable
+from clickhouse_connect.cc_sqlalchemy.ddl.tableengine import MergeTree
+{%- elif db == 'oracle' %}
+from sqlalchemy.dialects.oracle import TIMESTAMP
+{%- endif %}
+
+revision = "0001"
+down_revision = None
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.create_table(
+        "dummies",
+        sa.Column("id", sa.String(length=64), primary_key=True),
+        sa.Column("name", sa.{{ string }}(length=200), nullable=False),
+        sa.Column("description", sa.{{ text }}(), nullable={{ db == 'oracle' }}),
+        sa.Column(
+            "created_at", {{ timestamp }}, server_default=sa.func.now(), nullable=False
+        ),
+        sa.Column(
+            "updated_at", {{ timestamp }}, server_default=sa.func.now(), nullable=False
+        ),
+{%- if db == 'clickhouse' %}
+        sa.Column("deleted_at", Nullable({{ timestamp }}), nullable=True),
+        MergeTree(
+            order_by="id",
+            settings={"enable_block_number_column": 1, "enable_block_offset_column": 1},
+        ),
+{%- else %}
+        sa.Column("deleted_at", {{ timestamp }}, nullable=True),
+{%- endif %}
+    )
+{%- if db not in ['clickhouse', 'oracle'] %}
+    op.create_index("ix_dummies_deleted_at", "dummies", ["deleted_at"])
+{%- endif %}
+
+
+def downgrade() -> None:
+{%- if db not in ['clickhouse', 'oracle'] %}
+    op.drop_index("ix_dummies_deleted_at", table_name="dummies")
+{%- endif %}
+    op.drop_table("dummies")

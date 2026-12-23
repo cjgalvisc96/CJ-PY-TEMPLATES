@@ -14,27 +14,10 @@ tasks:
       Scaffold a new modular-monolith application from this template.
 
         task create-app APP=my-app
-        task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0 GIT_REPO=gitlab
         task create-app APP=my-app FRAMEWORK=litestar OUTPUT=~/code DESCRIPTION="Billing service"
+        task create-app APP=my-app DB=postgres,clickhouse INFRA=true GITOPS=true GIT_REPO=github
 
-      APP             application name in kebab-case (required)
-      FRAMEWORK       fastapi | litestar (default: fastapi)
-      PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
-      GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
-      DB              postgres | mongo (default: postgres)
-      DB_NAME         database name (default: APP with underscores)
-      DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
-      CONTAINER       docker | podman: engine used by the local stack (default: docker)
-      OWNER           local | dev | prod: the environment (default: local)
-      OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
-                      logs, /metrics and more dashboards (default: complete)
-      OBSERVABILITY_ENGINE  datadog | grafana: where telemetry goes (default: datadog)
-      OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
-      DEST            exact project directory instead, e.g. a freshly cloned empty repository
-      DESCRIPTION     one-line project description
-      SETUP=false     only render the files (skip uv sync, .env, git init and the first commit)
-      TEMPLATE=local  render this checkout, uncommitted changes included, instead of the
-                      published template
+      `task create-app` without APP describes every variable.
     env:
       APP: "{{.APP}}"
       FRAMEWORK: "{{.FRAMEWORK}}"
@@ -43,10 +26,18 @@ tasks:
       DB: "{{.DB}}"
       DB_NAME: "{{.DB_NAME}}"
       DB_MIGRATION: "{{.DB_MIGRATION}}"
+      AUTH: "{{.AUTH}}"
+      AUTH_ENGINE: "{{.AUTH_ENGINE}}"
+      AUTHORIZATION: "{{.AUTHORIZATION}}"
+      AUTHORIZATION_ENGINE: "{{.AUTHORIZATION_ENGINE}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
       OBSERVABILITY: "{{.OBSERVABILITY}}"
       OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
+      INFRA: "{{.INFRA}}"
+      INFRA_ENGINE: "{{.INFRA_ENGINE}}"
+      GITOPS: "{{.GITOPS}}"
+      GITOPS_ENGINE: "{{.GITOPS_ENGINE}}"
       OUTPUT: "{{.OUTPUT}}"
       DEST: "{{.DEST}}"
       DESCRIPTION: "{{.DESCRIPTION}}"
@@ -64,10 +55,18 @@ tasks:
       DB: "{{.DB}}"
       DB_NAME: "{{.DB_NAME}}"
       DB_MIGRATION: "{{.DB_MIGRATION}}"
+      AUTH: "{{.AUTH}}"
+      AUTH_ENGINE: "{{.AUTH_ENGINE}}"
+      AUTHORIZATION: "{{.AUTHORIZATION}}"
+      AUTHORIZATION_ENGINE: "{{.AUTHORIZATION_ENGINE}}"
       CONTAINER: "{{.CONTAINER}}"
       OWNER: "{{.OWNER}}"
       OBSERVABILITY: "{{.OBSERVABILITY}}"
       OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
+      INFRA: "{{.INFRA}}"
+      INFRA_ENGINE: "{{.INFRA_ENGINE}}"
+      GITOPS: "{{.GITOPS}}"
+      GITOPS_ENGINE: "{{.GITOPS_ENGINE}}"
     cmds:
       - ./scripts/test-template.sh
 
@@ -75,11 +74,23 @@ tasks:
     desc: "Generate an app and run its real stack: build, migrate, start, smoke test, stop (narrow with FRAMEWORK, DB, CONTAINER...)"
     env:
       FRAMEWORK: "{{.FRAMEWORK}}"
+      PYTHON_VERSION: "{{.PYTHON_VERSION}}"
+      GIT_REPO: "{{.GIT_REPO}}"
       DB: "{{.DB}}"
+      DB_NAME: "{{.DB_NAME}}"
       DB_MIGRATION: "{{.DB_MIGRATION}}"
+      AUTH: "{{.AUTH}}"
+      AUTH_ENGINE: "{{.AUTH_ENGINE}}"
+      AUTHORIZATION: "{{.AUTHORIZATION}}"
+      AUTHORIZATION_ENGINE: "{{.AUTHORIZATION_ENGINE}}"
       CONTAINER: "{{.CONTAINER}}"
+      OWNER: "{{.OWNER}}"
       OBSERVABILITY: "{{.OBSERVABILITY}}"
       OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
+      INFRA: "{{.INFRA}}"
+      INFRA_ENGINE: "{{.INFRA_ENGINE}}"
+      GITOPS: "{{.GITOPS}}"
+      GITOPS_ENGINE: "{{.GITOPS_ENGINE}}"
     cmds:
       - ./scripts/test-stack.sh
 

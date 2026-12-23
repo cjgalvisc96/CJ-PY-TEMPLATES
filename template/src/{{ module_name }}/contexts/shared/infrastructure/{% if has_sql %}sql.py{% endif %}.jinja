@@ -1,3 +1,4 @@
+{%- set oracle, clickhouse = db == 'oracle', db == 'clickhouse' -%}
 """SQLAlchemy persistence: declarative base, engine and Unit of Work."""
 
 import re
@@ -7,14 +8,32 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+{% if clickhouse -%}
+from clickhouse_connect.cc_sqlalchemy.datatypes.sqltypes import DateTime64, Nullable
+from clickhouse_connect.cc_sqlalchemy.ddl.tableengine import MergeTree
+{% endif -%}
 from sqlalchemy import DateTime, String, func, select
+{% if oracle -%}
+from sqlalchemy.dialects.oracle import TIMESTAMP
+{% endif -%}
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, {{ 'declared_attr, ' if clickhouse }}mapped_column
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 
+{% if oracle -%}
+# Oracle's plain DATE has no fraction of a second and no time zone.
+_TIMESTAMP = DateTime(timezone=True).with_variant(TIMESTAMP(timezone=True), "oracle")
+
+{% elif clickhouse -%}
+_TIMESTAMP = DateTime(timezone=True).with_variant(DateTime64(6, "UTC"), "clickhousedb")
+_OPTIONAL_TIMESTAMP = DateTime(timezone=True).with_variant(
+    Nullable(DateTime64(6, "UTC")), "clickhousedb"
+)
+
+{% endif %}
 class Base(DeclarativeBase):
     pass
 
@@ -27,13 +46,22 @@ class BaseModel(Base):
     """
 
     __abstract__ = True
+{%- if clickhouse %}
+
+    @declared_attr.directive
+    def __table_args__(cls) -> tuple[Any, ...]:  # noqa: N805
+        # ClickHouse only updates single rows in tables that number their blocks.
+        settings = {"enable_block_number_column": 1, "enable_block_offset_column": 1}
+        return (MergeTree(order_by="id", settings=settings),)
+{%- endif %}
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+{%- set timestamp = '_TIMESTAMP' if oracle or clickhouse else 'DateTime(timezone=True)' %}
+    created_at: Mapped[datetime] = mapped_column({{ timestamp }}, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        {{ timestamp }}, server_default=func.now(), onupdate=func.now()
     )
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column({{ '_OPTIONAL_TIMESTAMP' if clickhouse else timestamp if oracle else timestamp ~ ', index=True' }})
 
     def __init__(self, **values: Any) -> None:
         name = type(self).__name__.removesuffix("Model")
@@ -41,7 +69,7 @@ class BaseModel(Base):
         super().__init__(**values)
 
 
-class Database:
+class SqlDatabase:
     def __init__(
         self,
         dsn: str,
@@ -71,14 +99,19 @@ def current_session() -> AsyncSession:
     """The session of the Unit of Work in progress — what repositories work on."""
     session = _session.get()
     if session is None:
-        raise RuntimeError("No active database session; open a UnitOfWork first")
+        raise RuntimeError("No active database session; open a unit of work first")
     return session
 
 
-class UnitOfWork:
-    """One transaction per operation: commits on success, rolls back on error."""
+class SqlUnitOfWork:
+    """One transaction per operation: commits on success, rolls back on error.
+{%- if 'clickhouse' in [db] + extra_dbs %}
 
-    def __init__(self, database: Database) -> None:
+    ClickHouse has no transactions: there, each statement is permanent as soon as it runs.
+{%- endif %}
+    """
+
+    def __init__(self, database: SqlDatabase) -> None:
         self._database = database
 
     @asynccontextmanager

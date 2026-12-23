@@ -1,5 +1,6 @@
 {%- set complete = observability == 'complete' -%}
-{%- set engine = ', container.shared.database().engine' if complete and db_family == 'sql' else '' -%}
+{%- set engines = databases | selectattr('family', 'equalto', 'sql') | map(attribute='provider') | map('regex_replace', '^(.*)$', 'container.shared.\\1().engine') | join(', ') -%}
+{%- set engine = ', [' ~ engines ~ ']' if complete and has_sql else '' -%}
 """ASGI entrypoint for the HTTP API."""
 
 import os

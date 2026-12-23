@@ -2,10 +2,14 @@
 
 from functools import lru_cache
 from typing import Any, Literal, Self
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus{{ ', urlencode' if 'sqlserver' in [db] + extra_dbs }}
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+{%- if 'sqlserver' in [db] + extra_dbs %}
+
+from {{ module_name }}.core.odbc import odbc_driver
+{%- endif %}
 
 
 class Settings(BaseSettings):
@@ -19,15 +23,22 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_allow_origins: str = "*"
 
-    db_host: str = "localhost"
-    db_port: int = {{ db_port }}
-    db_name: str = "{{ db_name }}"
-    db_user: str = "{{ module_name }}"
-    db_password: str = "changeme"
-{%- if db == 'mongo' %}
-    db_auth_source: str = "admin"
+{%- for d in databases %}
+
+    # {{ d.title }}
+    {{ d.var }}_host: str = "localhost"
+    {{ d.var }}_port: int = {{ d.host_port }}
+    {{ d.var }}_name: str = "{{ db_name }}"
+    {{ d.var }}_user: str = "{{ d.user }}"
+    {{ d.var }}_password: str = "{{ d.password }}"
+    {{ d.var }}_tls: bool = False  # encrypt the connection and verify the server
+{%- if d.engine == 'mongo' %}
+    {{ d.var }}_auth_source: str = "admin"
 {%- endif %}
-{%- if db_family == 'sql' %}
+{%- endfor %}
+{%- if has_sql %}
+
+    # Connection pool of {{ 'each' if databases | length > 1 else 'the' }} SQL database
     db_echo: bool = False
     db_pool_size: int = 10
     db_pool_max_overflow: int = 20
@@ -38,20 +49,51 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str = "http://localhost:4317"
 
     @model_validator(mode="after")
-    def _refuse_the_development_password(self) -> Self:
-        if self.owner != "local" and self.db_password == "changeme":  # nosec B105
-            raise ValueError("DB_PASSWORD is the development default: set a real one")
+    def _refuse_the_development_secrets(self) -> Self:
+        secrets = {
+{%- for d in databases %}
+            "{{ d.env }}_PASSWORD": self.{{ d.var }}_password,
+{%- endfor %}
+        }
+        defaults = [name for name, value in secrets.items() if value.lower().startswith("changeme")]
+        if self.owner != "local" and defaults:
+            raise ValueError(f"{', '.join(defaults)}: set a real value, not the development default")
         return self
 
+    def _server(self, name: str) -> str:
+        """``user:password@host:port`` of one database, escaped for a URL."""
+        user, password = (quote_plus(getattr(self, f"{name}_{key}")) for key in ("user", "password"))
+        return f"{user}:{password}@{getattr(self, f'{name}_host')}:{getattr(self, f'{name}_port')}"
+{%- for d in databases %}
+
     @property
-    def database_dsn(self) -> str:
-        credentials = f"{quote_plus(self.db_user)}:{quote_plus(self.db_password)}"
-        server = f"{credentials}@{self.db_host}:{self.db_port}"
-{%- if db == 'postgres' %}
-        return f"postgresql+asyncpg://{server}/{self.db_name}"
-{%- elif db == 'mongo' %}
-        return f"mongodb://{server}/?authSource={self.db_auth_source}"
+    def {{ d.provider }}_dsn(self) -> str:
+{%- if d.engine in ['postgres', 'aurora'] %}
+        tls = "?ssl=verify-full" if self.{{ d.var }}_tls else ""
+        return f"postgresql+asyncpg://{self._server('{{ d.var }}')}/{self.{{ d.var }}_name}{tls}"
+{%- elif d.engine == 'clickhouse' %}
+        tls = "?secure=true" if self.{{ d.var }}_tls else ""
+        return f"clickhousedb+async://{self._server('{{ d.var }}')}/{self.{{ d.var }}_name}{tls}"
+{%- elif d.engine == 'oracle' %}
+        protocol = "&protocol=tcps" if self.{{ d.var }}_tls else ""
+        server = self._server("{{ d.var }}")
+        return f"oracle+oracledb_async://{server}/?service_name={self.{{ d.var }}_name}{protocol}"
+{%- elif d.engine == 'sqlserver' %}
+        # Always encrypted; without TLS on, the server's certificate is not verified.
+        options = {
+            "driver": odbc_driver(),
+            "Encrypt": "yes",
+            "TrustServerCertificate": "no" if self.{{ d.var }}_tls else "yes",
+        }
+        server = self._server("{{ d.var }}")
+        return f"mssql+aioodbc://{server}/{self.{{ d.var }}_name}?{urlencode(options)}"
+{%- elif d.engine == 'mongo' %}
+        # DocumentDB, the MongoDB of AWS, has no retryable writes.
+        tls = "&tls=true&retryWrites=false" if self.{{ d.var }}_tls else ""
+        server = self._server("{{ d.var }}")
+        return f"mongodb://{server}/?authSource={self.{{ d.var }}_auth_source}{tls}"
 {%- endif %}
+{%- endfor %}
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -59,7 +101,11 @@ class Settings(BaseSettings):
 
     def as_provider_dict(self) -> dict[str, Any]:
         """Flat dict fed into the DI Configuration provider, derived values included."""
-        return self.model_dump() | {"database_dsn": self.database_dsn}
+        return self.model_dump() | {
+{%- for d in databases %}
+            "{{ d.provider }}_dsn": self.{{ d.provider }}_dsn,
+{%- endfor %}
+        }
 
 
 @lru_cache

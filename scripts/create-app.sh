@@ -4,31 +4,20 @@
 #
 #   task create-app APP=my-app [FRAMEWORK=fastapi|litestar]
 #
-# Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=postgres|mongo
-#           DB_MIGRATION=alembic|atlas
-#           CONTAINER=docker|podman  OWNER=local|dev|prod  OBSERVABILITY=simple|complete
-#           OBSERVABILITY_ENGINE=datadog|grafana
-#           OUTPUT=<parent dir> | DEST=<project dir>
-#           DESCRIPTION=<text>  SETUP=false  TEMPLATE=<copier source>
+# Every variable is described by `usage` below.
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEMPLATE_URL="gh:cjgalvisc96/CJ-PY-TEMPLATES"
 FRAMEWORKS="fastapi litestar"
+DATABASES="postgres aurora mongo clickhouse oracle sqlserver"
 COPIER="${COPIER:-uvx --from copier>=9.5,<10 copier}"
 
 app="${APP:-}"
 framework="${FRAMEWORK:-fastapi}"
 description="${DESCRIPTION:-}"
 python_version="${PYTHON_VERSION:-}"
-git_repo="${GIT_REPO:-}"
-db="$(printf '%s' "${DB:-}" | tr '[:upper:]' '[:lower:]')"
-container="$(printf '%s' "${CONTAINER:-}" | tr '[:upper:]' '[:lower:]')"
-owner="$(printf '%s' "${OWNER:-}" | tr '[:upper:]' '[:lower:]')"
-observability="$(printf '%s' "${OBSERVABILITY:-}" | tr '[:upper:]' '[:lower:]')"
-observability_engine="$(printf '%s' "${OBSERVABILITY_ENGINE:-}" | tr '[:upper:]' '[:lower:]')"
 db_name="${DB_NAME:-}"
-db_migration="$(printf '%s' "${DB_MIGRATION:-}" | tr '[:upper:]' '[:lower:]')"
 # The published template by default; TEMPLATE=local renders this checkout as it
 # is on disk (uncommitted changes included).
 template="${TEMPLATE:-$TEMPLATE_URL}"
@@ -36,26 +25,33 @@ export SETUP="${SETUP:-true}"
 
 usage() {
   cat <<USAGE
-Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<version>]
-                       [GIT_REPO=github|gitlab] [DB=postgres|mongo] [DB_NAME=<name>]
-                       [DB_MIGRATION=alembic|atlas]
-                       [CONTAINER=docker|podman] [OWNER=local|dev|prod]
-                       [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana]
-                       [OUTPUT=<dir> | DEST=<dir>]
-                       [DESCRIPTION=<text>] [SETUP=false] [TEMPLATE=local]
+Usage: task create-app APP=<name> [VARIABLE=value ...]
 
   APP             Application name in kebab-case, e.g. my-app (required)
   FRAMEWORK       ${FRAMEWORKS// / | } (default: fastapi)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
-  GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
-  DB              postgres | mongo (default: postgres)
+  GIT_REPO        github | gitlab: which CI/CD pipelines to generate (default: gitlab)
+  DB              postgres | aurora | mongo | clickhouse | oracle | sqlserver, or several
+                  separated by commas, the main one first: DB=postgres,clickhouse
+                  (default: postgres)
   DB_NAME         Database name (default: APP with underscores)
-  DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
+  DB_MIGRATION    alembic | atlas: migration tool; atlas needs PostgreSQL or Aurora
+                  (default: alembic)
+  AUTH            true | false: users, registration and login (default: true)
+  AUTH_ENGINE     jwt (default: jwt)
+  AUTHORIZATION   true | false: what each user may do; needs AUTH=true (default: true)
+  AUTHORIZATION_ENGINE  rbac (default: rbac)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           local | dev | prod: the environment (default: local)
   OBSERVABILITY   simple | complete: HTTP traces and metrics, or also database spans,
                   logs, /metrics and more dashboards (default: complete)
   OBSERVABILITY_ENGINE  datadog | grafana: where telemetry goes (default: datadog)
+  INFRA           true | false: AWS infrastructure as code in infra/ (default: false)
+  INFRA_ENGINE    terragrunt | opentofu: Terragrunt running Terraform, or plain OpenTofu
+                  (default: terragrunt)
+  GITOPS          true | false: Kubernetes manifests in gitops/, synced by Argo CD
+                  (default: false)
+  GITOPS_ENGINE   argo (default: argo)
   OUTPUT          Parent directory; the project goes in OUTPUT/APP (default: next to this repo)
   DEST            Exact project directory instead, e.g. a freshly cloned empty repository
   DESCRIPTION     One-line project description
@@ -76,36 +72,65 @@ case " $FRAMEWORKS " in
 esac
 [ -z "$python_version" ] || [[ "$python_version" =~ ^3\.(1[4-9]|[2-9][0-9])(\.[0-9]+)?$ ]] \
   || die "invalid PYTHON_VERSION '$python_version': use 3.x or 3.x.y, 3.14 or newer (e.g. 3.15.0)"
-case "$git_repo" in
-  ""|github|gitlab) ;;
-  *) die "unknown GIT_REPO '$git_repo' (choose one of: github, gitlab)" ;;
-esac
-case "$db" in
-  ""|postgres|mongo) ;;
-  postgresql) db=postgres ;;
-  mongodb) db=mongo ;;
-  *) die "unknown DB '$db' (choose one of: postgres, mongo)" ;;
-esac
-case "$db_migration" in
-  ""|alembic|atlas) ;;
-  *) die "unknown DB_MIGRATION '$db_migration' (choose one of: alembic, atlas)" ;;
-esac
-case "$owner" in
-  ""|local|dev|prod) ;;
-  *) die "unknown OWNER '$owner' (choose one of: local, dev, prod)" ;;
-esac
-case "$observability" in
-  ""|simple|complete) ;;
-  *) die "unknown OBSERVABILITY '$observability' (choose one of: simple, complete)" ;;
-esac
-case "$observability_engine" in
-  ""|datadog|grafana) ;;
-  *) die "unknown OBSERVABILITY_ENGINE '$observability_engine' (choose one of: datadog, grafana)" ;;
-esac
-case "$container" in
-  ""|docker|podman) ;;
-  *) die "unknown CONTAINER '$container' (choose one of: docker, podman)" ;;
-esac
+
+answers=(-d "app_name=$app" -d "framework=$framework")
+
+# choice <VARIABLE> <value>...: check an optional variable (any case) and answer its question.
+choice() {
+  local name=$1 value
+  shift
+  value="$(printf '%s' "${!name:-}" | tr '[:upper:]' '[:lower:]')"
+  [ -n "$value" ] || return 0
+  case " $* " in
+    *" $value "*) answers+=(-d "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')=$value") ;;
+    *) die "unknown $name '$value' (choose one of: $(printf '%s' "$*" | sed 's/ /, /g'))" ;;
+  esac
+}
+choice GIT_REPO github gitlab
+choice DB_MIGRATION alembic atlas
+choice CONTAINER docker podman
+choice OWNER local dev prod
+choice OBSERVABILITY simple complete
+choice OBSERVABILITY_ENGINE datadog grafana
+choice AUTH true false
+choice AUTH_ENGINE jwt
+choice AUTHORIZATION true false
+choice AUTHORIZATION_ENGINE rbac
+choice INFRA true false
+choice INFRA_ENGINE terragrunt opentofu
+choice GITOPS true false
+choice GITOPS_ENGINE argo
+
+# DB=postgres,clickhouse: the first is the main database, the others are added next to it.
+dbs=()
+IFS=', ' read -r -a requested <<<"$(printf '%s' "${DB:-postgres}" | tr '[:upper:]' '[:lower:]')"
+for db in "${requested[@]}"; do
+  case "$db" in
+    "") continue ;;
+    postgresql) db=postgres ;;
+    mongodb) db=mongo ;;
+    mssql) db=sqlserver ;;
+  esac
+  case " $DATABASES " in
+    *" $db "*) ;;
+    *) die "unknown DB '$db' (choose from: ${DATABASES// /, })" ;;
+  esac
+  case " ${dbs[*]:-} " in *" $db "*) die "DB names $db twice" ;; esac
+  dbs+=("$db")
+done
+[ "${#dbs[@]}" -gt 0 ] || die "DB is empty"
+answers+=(-d "db=${dbs[0]}" -d "extra_dbs=[$(IFS=,; echo "${dbs[*]:1}")]")
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+if [ "$(lower "${DB_MIGRATION:-}")" = atlas ]; then
+  case "${dbs[0]}" in
+    postgres|aurora) ;;
+    *) die "DB_MIGRATION=atlas needs PostgreSQL or Aurora as the main database: its free edition covers no other" ;;
+  esac
+fi
+if [ "$(lower "${AUTH:-}")" = false ] && [ "$(lower "${AUTHORIZATION:-}")" = true ]; then
+  die "AUTHORIZATION=true needs AUTH=true: permissions belong to a user"
+fi
 command -v uv >/dev/null 2>&1 \
   || die "uv is required: https://docs.astral.sh/uv/getting-started/installation/"
 [ -z "${DEST:-}" ] || [ -z "${OUTPUT:-}" ] || die "give OUTPUT or DEST, not both"
@@ -133,17 +158,9 @@ if [ "$template" = local ]; then
   source_args=(--vcs-ref HEAD "$TEMPLATE_DIR")
 fi
 
-answers=(-d "app_name=$app" -d "framework=$framework")
 [ -z "$description" ] || answers+=(-d "description=$description")
 [ -z "$python_version" ] || answers+=(-d "python_version=$python_version")
-[ -z "$git_repo" ] || answers+=(-d "git_repo=$git_repo")
-[ -z "$db" ] || answers+=(-d "db=$db")
-[ -z "$container" ] || answers+=(-d "container=$container")
-[ -z "$owner" ] || answers+=(-d "owner=$owner")
-[ -z "$observability" ] || answers+=(-d "observability=$observability")
-[ -z "$observability_engine" ] || answers+=(-d "observability_engine=$observability_engine")
 [ -z "$db_name" ] || answers+=(-d "db_name=$db_name")
-[ -z "$db_migration" ] || answers+=(-d "db_migration=$db_migration")
 author_name="$(git config --get user.name 2>/dev/null || true)"
 author_email="$(git config --get user.email 2>/dev/null || true)"
 [ -z "$author_name" ] || answers+=(-d "author_name=$author_name")
@@ -160,6 +177,9 @@ echo "Next:"
 echo "  cd $dest"
 [ "$SETUP" != false ] || echo "  task env:create   # install dependencies and seed .env"
 echo "  task check:all    # lint, types, dead code, insecure code, tests + coverage, architecture"
-case "$owner" in ""|local) ;; *) echo "  # set a real DB_PASSWORD in .env: OWNER=$owner refuses the default one" ;; esac
-echo "  task ${container:-docker}:up    # the database and the API on http://localhost:8000"
+case "$(lower "${OWNER:-local}")" in
+  local) ;;
+  *) echo "  # set real secrets in .env: OWNER=$OWNER refuses the development ones" ;;
+esac
+echo "  task $(lower "${CONTAINER:-docker}"):up    # the database and the API on http://localhost:8000"
 echo "  task help"
