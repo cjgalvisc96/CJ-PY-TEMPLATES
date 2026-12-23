@@ -30,6 +30,22 @@ task               # everything else it can do
 
 With `DB=mongo`, run `task test:db` before the checks: the tests need that database.
 
+<details>
+<summary><code>task check:all</code> fails with <code>No module named '_argon2_cffi_bindings._ffi'</code></summary>
+
+The project (`AUTH=true`) is running on a beta of Python 3.15, which cannot load the password library. An old `uv`
+only knows the beta. Check it in the project with `.venv/bin/python -V`: it must say `3.15.0`, not `3.15.0b4`.
+
+Update `uv` to 0.14.0 or newer (with mise: `mise use -g uv@0.14.0`), then, in the project:
+
+```bash
+uv python install 3.15.0
+uv sync --reinstall --python 3.15.0
+task check:all
+```
+
+</details>
+
 ### More examples
 
 ```bash
