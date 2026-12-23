@@ -18,3 +18,15 @@ class EntityNotFoundError(DomainError):
 
 class ConflictError(DomainError):
     """An operation conflicts with an existing aggregate (e.g. uniqueness)."""
+{%- if auth %}
+
+
+class AuthenticationError(DomainError):
+    """The caller did not prove who they are."""
+{%- endif %}
+{%- if authorization %}
+
+
+class PermissionDeniedError(DomainError):
+    """The caller is known, but may not do this."""
+{%- endif %}

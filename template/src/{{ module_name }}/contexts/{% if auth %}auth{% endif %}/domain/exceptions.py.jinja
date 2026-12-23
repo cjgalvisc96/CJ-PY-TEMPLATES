@@ -1,0 +1,9 @@
+from {{ module_name }}.contexts.shared.domain.exceptions import ConflictError, DomainValidationError
+
+
+class InvalidEmailError(DomainValidationError):
+    pass
+
+
+class EmailAlreadyRegisteredError(ConflictError):
+    pass

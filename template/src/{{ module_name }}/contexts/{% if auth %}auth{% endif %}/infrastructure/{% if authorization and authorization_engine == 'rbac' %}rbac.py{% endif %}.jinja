@@ -1,7 +1,7 @@
 """Role-based access control: a user has one role, and the role has the permissions."""
 
-from {{ module_name }}.contexts.shared.authorization.domain.entities import ROLE_PERMISSIONS, Role
-from {{ module_name }}.contexts.shared.authorization.domain.exceptions import PermissionDeniedError
+from {{ module_name }}.contexts.auth.domain.roles import ROLE_PERMISSIONS, Role
+from {{ module_name }}.contexts.shared.domain.exceptions import PermissionDeniedError
 
 
 class RbacAuthorizer:

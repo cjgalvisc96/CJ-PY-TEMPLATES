@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from {{ module_name }}.contexts.shared.auth.application.dto import Credentials, TokenPair, UserOutput
+from {{ module_name }}.contexts.auth.application.dto import Credentials, TokenPair, UserOutput
 
 
 class LogInRequest(BaseModel):

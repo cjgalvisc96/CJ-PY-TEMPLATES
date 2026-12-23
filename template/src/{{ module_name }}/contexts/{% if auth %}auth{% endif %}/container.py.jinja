@@ -1,9 +1,9 @@
 {%- set repository = 'SqlAlchemyUserRepository' if db_family == 'sql' else 'MongoUserRepository' -%}
-"""Wires authentication."""
+"""Wires the auth context."""
 
 from dependency_injector import containers, providers
 
-from {{ module_name }}.contexts.shared.auth.application.commands import (
+from {{ module_name }}.contexts.auth.application.commands import (
 {%- if authorization %}
     ChangeRoleCommand,
 {%- endif %}
@@ -11,10 +11,14 @@ from {{ module_name }}.contexts.shared.auth.application.commands import (
     RefreshTokensCommand,
     RegisterUserCommand,
 )
-from {{ module_name }}.contexts.shared.auth.application.queries import GetUserQuery
-from {{ module_name }}.contexts.shared.auth.infrastructure.jwt import JwtTokenService
-from {{ module_name }}.contexts.shared.auth.infrastructure.passwords import Argon2PasswordHasher
-from {{ module_name }}.contexts.shared.auth.infrastructure.repositories import {{ repository }}
+from {{ module_name }}.contexts.auth.application.queries import GetUserQuery
+from {{ module_name }}.contexts.auth.application.service import AuthContractService
+from {{ module_name }}.contexts.auth.infrastructure.jwt import JwtTokenService
+from {{ module_name }}.contexts.auth.infrastructure.passwords import Argon2PasswordHasher
+{% if authorization -%}
+from {{ module_name }}.contexts.auth.infrastructure.rbac import RbacAuthorizer
+{% endif -%}
+from {{ module_name }}.contexts.auth.infrastructure.repositories import {{ repository }}
 
 
 class AuthContainer(containers.DeclarativeContainer):
@@ -48,3 +52,8 @@ class AuthContainer(containers.DeclarativeContainer):
     change_role_command = providers.Factory(ChangeRoleCommand, repository=user_repository)
 {%- endif %}
     get_user_query = providers.Factory(GetUserQuery, repository=user_repository)
+
+    # What the rest of the application receives: the contract, never this context's internals.
+    auth_service = providers.Singleton(
+        AuthContractService, tokens=token_service{{ ', authorizer=providers.Singleton(RbacAuthorizer)' if authorization else '' }}
+    )

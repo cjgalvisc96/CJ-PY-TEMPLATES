@@ -7,10 +7,10 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 {% if auth -%}
-from {{ module_name }}.contexts.shared.auth.domain.entities import User
+from {{ module_name }}.contexts.auth.domain.entities import User
 {% endif -%}
 {% if authorization -%}
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.auth.domain.roles import Role
 {% endif -%}
 from {{ module_name }}.core.config import Settings
 from {{ module_name }}.presentation.api.app import create_app

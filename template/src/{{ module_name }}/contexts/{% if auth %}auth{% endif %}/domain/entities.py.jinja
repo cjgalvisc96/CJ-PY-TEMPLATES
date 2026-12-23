@@ -2,11 +2,11 @@
 
 import re
 from dataclasses import dataclass
-{%- if authorization %}
 
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.auth.domain.exceptions import InvalidEmailError
+{%- if authorization %}
+from {{ module_name }}.contexts.auth.domain.roles import Role
 {%- endif %}
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import InvalidEmailError
 from {{ module_name }}.contexts.shared.domain.entities import EntityId
 
 
@@ -26,16 +26,6 @@ class User:
     @classmethod
     def register(cls, email: str, password_hash: str) -> User:
         return cls(id=UserId.generate(), email=normalise_email(email), password_hash=password_hash)
-
-
-@dataclass(frozen=True, slots=True)
-class Principal:
-    """Who is making a request, as its access token says."""
-
-    user_id: str
-{%- if authorization %}
-    role: str
-{%- endif %}
 
 
 def normalise_email(email: str) -> str:

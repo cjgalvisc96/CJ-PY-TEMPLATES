@@ -1,10 +1,11 @@
-"""What the use cases need from the outside: hashing passwords and issuing tokens."""
+"""What the use cases need from the outside: hashing passwords{{ ', tokens and permissions' if authorization else ' and issuing tokens' }}."""
 
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from {{ module_name }}.contexts.shared.auth.application.dto import TokenPair
-    from {{ module_name }}.contexts.shared.auth.domain.entities import Principal, User
+    from {{ module_name }}.contexts.auth.application.dto import TokenPair
+    from {{ module_name }}.contexts.auth.domain.entities import User
+    from {{ module_name }}.contexts.shared.contracts.auth import Principal
 
 
 class PasswordHasher(Protocol):
@@ -25,3 +26,11 @@ class TokenService(Protocol):
     def verify_refresh(self, token: str) -> str:
         """The id of the user it belongs to; raise ``AuthenticationError`` when it is not valid."""
         ...
+{%- if authorization %}
+
+
+class Authorizer(Protocol):
+    def require(self, role: str, permission: str) -> None:
+        """Raise ``PermissionDeniedError`` unless the role grants the permission."""
+        ...
+{%- endif %}

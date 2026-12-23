@@ -2,12 +2,12 @@
 
 from typing import TYPE_CHECKING
 
-from {{ module_name }}.contexts.shared.auth.application.dto import UserOutput
-from {{ module_name }}.contexts.shared.auth.domain.entities import UserId
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+from {{ module_name }}.contexts.auth.application.dto import UserOutput
+from {{ module_name }}.contexts.auth.domain.entities import UserId
+from {{ module_name }}.contexts.shared.domain.exceptions import AuthenticationError
 
 if TYPE_CHECKING:
-    from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+    from {{ module_name }}.contexts.auth.domain.repositories import UserRepository
 
 
 class GetUserQuery:

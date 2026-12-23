@@ -1,0 +1,24 @@
+"""The auth context's side of its contract (``contexts/shared/contracts/auth.py``)."""
+
+from typing import TYPE_CHECKING
+
+from {{ module_name }}.contexts.shared.contracts.auth import AuthService, Principal
+
+if TYPE_CHECKING:
+    from {{ module_name }}.contexts.auth.application.ports import {{ 'Authorizer, ' if authorization else '' }}TokenService
+
+
+class AuthContractService(AuthService):
+    def __init__(self, tokens: TokenService{{ ', authorizer: Authorizer' if authorization else '' }}) -> None:
+        self._tokens = tokens
+{%- if authorization %}
+        self._authorizer = authorizer
+{%- endif %}
+
+    def authenticate(self, token: str) -> Principal:
+        return self._tokens.verify_access(token)
+{%- if authorization %}
+
+    def authorize(self, principal: Principal, permission: str) -> None:
+        self._authorizer.require(principal.role, permission)
+{%- endif %}

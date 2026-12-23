@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId
+    from {{ module_name }}.contexts.auth.domain.entities import User, UserId
 
 
 class UserRepository(ABC):

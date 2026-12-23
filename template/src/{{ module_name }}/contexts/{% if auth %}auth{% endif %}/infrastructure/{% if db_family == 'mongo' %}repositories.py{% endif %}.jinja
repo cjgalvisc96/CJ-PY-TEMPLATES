@@ -5,11 +5,11 @@ from typing import TYPE_CHECKING
 
 from pymongo.errors import DuplicateKeyError
 
-from {{ module_name }}.contexts.shared.auth.domain.entities import User, UserId
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import EmailAlreadyRegisteredError
-from {{ module_name }}.contexts.shared.auth.domain.repositories import UserRepository
+from {{ module_name }}.contexts.auth.domain.entities import User, UserId
+from {{ module_name }}.contexts.auth.domain.exceptions import EmailAlreadyRegisteredError
+from {{ module_name }}.contexts.auth.domain.repositories import UserRepository
 {%- if authorization %}
-from {{ module_name }}.contexts.shared.authorization.domain.entities import Role
+from {{ module_name }}.contexts.auth.domain.roles import Role
 {%- endif %}
 
 if TYPE_CHECKING:

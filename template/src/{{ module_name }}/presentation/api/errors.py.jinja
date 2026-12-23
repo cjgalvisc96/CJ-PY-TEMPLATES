@@ -1,12 +1,6 @@
 """Maps domain exceptions to HTTP status codes — framework-agnostic."""
 
-{% if auth -%}
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
-{% endif -%}
-{% if authorization -%}
-from {{ module_name }}.contexts.shared.authorization.domain.exceptions import PermissionDeniedError
-{% endif -%}
-from {{ module_name }}.contexts.shared.domain.exceptions import ConflictError, DomainError, DomainValidationError, EntityNotFoundError
+from {{ module_name }}.contexts.shared.domain.exceptions import {{ 'AuthenticationError, ' if auth else '' }}ConflictError, DomainError, DomainValidationError, EntityNotFoundError{{ ', PermissionDeniedError' if authorization else '' }}
 
 _STATUS_MAP: dict[type[DomainError], int] = {
 {%- if auth %}

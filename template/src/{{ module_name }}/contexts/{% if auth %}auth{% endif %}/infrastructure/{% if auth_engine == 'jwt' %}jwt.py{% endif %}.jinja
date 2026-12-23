@@ -5,9 +5,10 @@ from typing import Any
 
 import jwt
 
-from {{ module_name }}.contexts.shared.auth.application.dto import TokenPair
-from {{ module_name }}.contexts.shared.auth.domain.entities import Principal, User
-from {{ module_name }}.contexts.shared.auth.domain.exceptions import AuthenticationError
+from {{ module_name }}.contexts.auth.application.dto import TokenPair
+from {{ module_name }}.contexts.auth.domain.entities import User
+from {{ module_name }}.contexts.shared.contracts.auth import Principal
+from {{ module_name }}.contexts.shared.domain.exceptions import AuthenticationError
 
 _ALGORITHM = "HS256"
 
