@@ -61,38 +61,38 @@ APP=my-app
 
 ## Options
 
-Only `APP` is required. The first value is the default.
+Only `APP` is required.
 
-| Option | Values | What it decides |
-|---|---|---|
-| `APP` | e.g. `my-app` | The name: lowercase, with dashes |
-| `FRAMEWORK` | `fastapi`, `litestar` | The web framework |
-| `DB` | `postgres`, `aurora`, `mongo`, `clickhouse`, `oracle`, `sqlserver` | The database. Several with commas: the first is the main one, the only one that is migrated |
-| `DB_MIGRATION` | `alembic`, `atlas` | Migrations in Python, or in SQL (PostgreSQL and Aurora only). Not used by MongoDB |
-| `AUTH` | `false`, `true` | Users, registration and login |
-| `AUTHORIZATION` | `false`, `true` | What each role may do. Needs `AUTH=true` |
-| `INFRA` | `false`, `true` | AWS infrastructure for `dev` and `prod`, which also runs on your machine |
-| `INFRA_ENGINE` | `terragrunt`, `opentofu` | The tool that manages it. Terragrunt runs Terraform |
-| `GITOPS` | `false`, `true` | Kubernetes manifests, deployed by Argo CD |
-| `GIT_REPO` | `gitlab`, `github` | Which CI/CD pipeline to create |
-| `OBSERVABILITY` | `complete`, `simple` | Traces, metrics and logs; or only HTTP traces and metrics |
-| `OBSERVABILITY_ENGINE` | `datadog`, `grafana` | Where they go. Datadog is simulated locally until you set an API key |
+| Option | Default | Values | What it decides |
+|---|---|---|---|
+| `APP` | required | e.g. `my-app` | The name: lowercase, with dashes |
+| `FRAMEWORK` | `fastapi` | `fastapi`, `litestar` | The web framework |
+| `DB` | `postgres` | `postgres`, `aurora`, `mongo`, `clickhouse`, `oracle`, `sqlserver` | The database. Several with commas: the first is the main one, the only one that is migrated |
+| `DB_MIGRATION` | `alembic` | `alembic`, `atlas` | Migrations in Python, or in SQL (PostgreSQL and Aurora only). Not used by MongoDB |
+| `AUTH` | `false` | `false`, `true` | Users, registration and login |
+| `AUTHORIZATION` | `false` | `false`, `true` | What each role may do. Needs `AUTH=true` |
+| `INFRA` | `false` | `false`, `true` | AWS infrastructure for `dev` and `prod`, which also runs on your machine |
+| `INFRA_ENGINE` | `terragrunt` | `terragrunt`, `opentofu` | The tool that manages it. Terragrunt runs Terraform |
+| `GITOPS` | `false` | `false`, `true` | Kubernetes manifests, deployed by Argo CD |
+| `GIT_REPO` | `gitlab` | `gitlab`, `github` | Which CI/CD pipeline to create |
+| `OBSERVABILITY` | `complete` | `complete`, `simple` | Traces, metrics and logs; or only HTTP traces and metrics |
+| `OBSERVABILITY_ENGINE` | `datadog` | `datadog`, `grafana` | Where they go. Datadog is simulated locally until you set an API key |
 
 <details>
 <summary>Less common options</summary>
 
-| Option | Values | What it decides |
-|---|---|---|
-| `PYTHON_VERSION` | `3.15.0` | `3.14` or newer |
-| `CONTAINER` | `docker`, `podman` | What runs the local stack |
-| `OWNER` | `local`, `dev`, `prod` | The environment. Outside `local`, the app refuses to start with the default passwords |
-| `DB_NAME` | `my_app` | The database name; by default, `APP` with underscores |
-| `DESCRIPTION` | text | One line about the project |
-| `OUTPUT` | a folder | Create the project inside it, as `OUTPUT/APP` |
-| `DEST` | a folder | Create the project exactly there, e.g. in an empty repository you just cloned |
-| `SETUP` | `true`, `false` | `false` only writes the files: no dependencies, no `.env`, no first commit |
-| `TEMPLATE` | `local` | Use this clone, with your changes, instead of the published template |
-| `AUTH_ENGINE`, `AUTHORIZATION_ENGINE`, `GITOPS_ENGINE` | `jwt`, `rbac`, `argo` | One choice each for now |
+| Option | Default | Values | What it decides |
+|---|---|---|---|
+| `PYTHON_VERSION` | `3.15.0` | `3.14` or newer | The Python version |
+| `CONTAINER` | `docker` | `docker`, `podman` | What runs the local stack |
+| `OWNER` | `local` | `local`, `dev`, `prod` | The environment. Outside `local`, the app refuses to start with the default passwords |
+| `DB_NAME` | `APP` with underscores | e.g. `my_app` | The database name |
+| `DESCRIPTION` | — | text | One line about the project |
+| `OUTPUT` | next to this folder | a folder | Create the project inside it, as `OUTPUT/APP` |
+| `DEST` | `OUTPUT/APP` | a folder | Create the project exactly there, e.g. in an empty repository you just cloned |
+| `SETUP` | `true` | `true`, `false` | `false` only writes the files: no dependencies, no `.env`, no first commit |
+| `TEMPLATE` | the published template | `local` | What to create the project from. `local` is this clone, with your changes |
+| `AUTH_ENGINE`, `AUTHORIZATION_ENGINE`, `GITOPS_ENGINE` | `jwt`, `rbac`, `argo` | the same | One choice each for now |
 
 </details>
 
