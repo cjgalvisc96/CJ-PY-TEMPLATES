@@ -139,7 +139,7 @@ Projects generated before `v1.0.0` have no `.copier-answers.yml`, so they cannot
 Captured from a project generated with `APP=my-app FRAMEWORK=fastapi OBSERVABILITY_ENGINE=grafana`,
 running locally with a few minutes of traffic.
 
-**API documentation** (served by the app)
+**API documentation** (served by the app; [with `AUTH=true`](#with-login-permissions-and-gitops) it also lists the login endpoints)
 
 ![API documentation](docs/screenshots/api-docs.png)
 
@@ -173,6 +173,10 @@ running locally with a few minutes of traffic.
 
 From a project generated with `AUTH=true AUTHORIZATION=true GITOPS=true`. The complete set, with every page
 in full, is in [`docs/screenshots/dev/`](docs/screenshots/dev).
+
+**API documentation with the `auth` endpoints**; a padlock marks what needs a token
+
+![API documentation with login](docs/screenshots/dev/api-docs.png)
 
 **A member may not delete**; after `task auth:role EMAIL=ana@example.com ROLE=admin` the same request answers `204`
 
