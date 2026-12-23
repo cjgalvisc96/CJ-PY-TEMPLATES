@@ -1,3 +1,5 @@
+{#- Containers write files as you. In rootless Podman, root inside the container is you. -#}
+{%- set user = '0:0' if container == 'podman' else '"$(id -u):$(id -g)"' -%}
 version: "3"
 
 vars:
@@ -262,7 +264,7 @@ tasks:
     cmds:
       # Autogenerate compares the models with the database, so it is migrated first.
       - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate"
-      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision --autogenerate -m "{% raw %}{{.NAME}}{% endraw %}"'
+      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user {{ user }} migrate alembic revision --autogenerate -m "{% raw %}{{.NAME}}{% endraw %}"'
       - echo "Review the new file under migrations/versions/ before committing."
 
   alembic:new:
@@ -271,7 +273,7 @@ tasks:
     requires:
       vars: [NAME]
     cmds:
-      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision -m "{% raw %}{{.NAME}}{% endraw %}"'
+      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user {{ user }} migrate alembic revision -m "{% raw %}{{.NAME}}{% endraw %}"'
       - echo "Edit the new file under migrations/versions/, then run — task alembic:migrate"
 
   alembic:check:
@@ -318,7 +320,7 @@ tasks:
         {% raw %}{{.CONTAINER}}{% endraw %} run -d --rm --name $dev -e POSTGRES_PASSWORD=dev docker.io/library/postgres:17-alpine > /dev/null
         trap '{% raw %}{{.CONTAINER}}{% endraw %} rm -f $dev > /dev/null' EXIT
         until {% raw %}{{.CONTAINER}}{% endraw %} exec $dev pg_isready -q -U postgres; do sleep 1; done
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network container:$dev --user "$(id -u):$(id -g)" \
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network container:$dev --user {{ user }} \
           -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate diff {% raw %}{{.NAME}}{% endraw %} --dir file://versions --to file://schema.sql \
           --dev-url "postgres://postgres:dev@localhost:5432/postgres?sslmode=disable"
@@ -342,7 +344,7 @@ tasks:
       vars: [NAME]
     cmds:
       - |
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user {{ user }} -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate new {% raw %}{{.NAME}}{% endraw %} --dir file://versions
       - echo "Edit the new file under migrations/versions/, then run — task atlas:hash"
 
@@ -351,7 +353,7 @@ tasks:
     deps: [{{ container }}:_check]
     cmds:
       - |
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user {{ user }} -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate hash --dir file://versions
 {%- endif %}
 
