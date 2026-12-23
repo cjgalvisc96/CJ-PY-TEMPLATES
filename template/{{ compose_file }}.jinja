@@ -1,29 +1,12 @@
 {%- set net = app_name ~ '-net' -%}
-{%- set steps = {'alembic': 'Alembic migrations -> ', 'atlas': 'Atlas migrations -> ', 'init': 'table creation -> ', 'none': ''}[migrations] -%}
+{%- set steps = {'alembic': 'Alembic migrations -> ', 'atlas': 'Atlas migrations -> ', 'none': ''}[migrations] -%}
 # Local stack: {{ db_title }} -> {{ steps }}API (hot reload).
 # Bring it up with `task {{ container }}:up`.
 name: {{ app_name }}
 
-{% if migrations == 'init' -%}
-# The one-shot job below runs on the same image and settings as the API.
-x-app: &app
-  build:
-    context: .
-    dockerfile: {{ container_file }}
-    target: dev
-  image: local/{{ app_name }}:dev
-  env_file: .env
-  environment:
-    DYNAMODB_ENDPOINT_URL: http://db:8000
-    OTEL_EXPORTER_OTLP_ENDPOINT: http://{{ app_name }}-otel-collector:4317
-  networks: [{{ net }}]
 
-{% endif -%}
 services:
   app:
-{%- if migrations == 'init' %}
-    <<: *app
-{%- else %}
     build:
       context: .
       dockerfile: {{ container_file }}
@@ -35,7 +18,6 @@ services:
       DB_PORT: "{{ db_port }}"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://{{ app_name }}-otel-collector:4317
     networks: [{{ net }}]
-{%- endif %}
     container_name: {{ app_name }}-api
     ports:
       - "${HOST_API_PORT:-8000}:8000"
@@ -48,15 +30,13 @@ services:
 {%- elif migrations == 'atlas' %}
       atlas:
         condition: service_completed_successfully
-{%- elif migrations == 'init' %}
-      db-init:
-        condition: service_completed_successfully
 {%- else %}
       db:
         condition: service_healthy
 {%- endif %}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      # Fails on any error status. Without spaces, because Podman splits arguments on them.
+      test: ["CMD", "python", "-c", "__import__('urllib.request').request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -94,17 +74,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-{%- else %}
-    # DynamoDB Local, in memory: the data is gone when the container stops.
-    image: docker.io/amazon/dynamodb-local:latest
-    ports:
-      - "${HOST_DB_PORT:-8100}:8000"
-    healthcheck:
-      # Any HTTP answer (even 400) means the endpoint is up.
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:8000"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
 {%- endif %}
 {%- if migrations == 'alembic' %}
 
@@ -135,7 +104,7 @@ services:
 
   # One-shot: applies migrations/versions/*.sql before the API starts.
   atlas:
-    image: docker.io/arigaio/atlas:latest-community
+    image: docker.io/arigaio/atlas:1.4.8-community
     container_name: {{ app_name }}-atlas
     command: >-
       migrate apply
@@ -149,26 +118,11 @@ services:
         condition: service_healthy
     networks: [{{ net }}]
     restart: "no"
-{%- elif migrations == 'init' %}
-
-  # One-shot: creates the missing tables before the API starts.
-  db-init:
-    <<: *app
-    container_name: {{ app_name }}-db-init
-    command: ["{{ app_name }}-db-init"]
-    volumes:
-      - ./src:/app/src
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
 {%- endif %}
-{%- if db != 'dynamo' %}
 
 volumes:
   {{ app_name }}-db-data:
     name: {{ app_name }}-db-data
-{%- endif %}
 
 networks:
   {{ net }}:

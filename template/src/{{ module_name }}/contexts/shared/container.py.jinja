@@ -16,14 +16,9 @@ class SharedContainer(containers.DeclarativeContainer):
         echo=config.db_echo,
         pool_size=config.db_pool_size,
         max_overflow=config.db_pool_max_overflow,
-        pool_enabled=config.db_pool_enabled,
 {%- elif db_family == 'mongo' %}
         dsn=config.database_dsn,
         name=config.db_name,
-{%- else %}
-        region=config.aws_region,
-        endpoint_url=config.dynamodb_endpoint_url,
-        table_prefix=config.dynamodb_table_prefix,
 {%- endif %}
     )
     unit_of_work = providers.Factory(UnitOfWork, database=database)

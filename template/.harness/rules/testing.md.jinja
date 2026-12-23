@@ -21,7 +21,8 @@ Enforced via `task test:coverage` (part of `task check:all`).
   local {{ db_title }} (`task test:db` starts it). The `container` fixture in `tests/conftest.py`
   isolates every test{{ ' in its own database' if db == 'mongo' else ' behind its own table prefix' }}.
 {%- endif %}
-- **Architecture** (`tests/architecture/`) — the `import-linter` contracts.
+- **Architecture** (`tests/architecture/`) — the `import-linter` contracts, and the harness: every task,
+  link and skill it names must exist.
 
 Every tier covers happy paths, edge cases, and error scenarios.
 

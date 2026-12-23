@@ -1,5 +1,6 @@
 """SQLAlchemy persistence: declarative base, engine and Unit of Work."""
 
+import re
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from datetime import datetime
@@ -9,7 +10,6 @@ from uuid import uuid4
 from sqlalchemy import DateTime, String, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.pool import NullPool
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -22,8 +22,8 @@ class Base(DeclarativeBase):
 class BaseModel(Base):
     """Abstract base carrying the columns every table has (id, timestamps, soft delete).
 
-    The id is ``<model>-<uuid>`` (``DummyModel`` → ``dummy-3f2a9c1e-…``) and is generated
-    when a model is created without one.
+    The id is ``<model>-<uuid>`` (``DummyModel`` → ``dummy-…``, ``OrderItemModel`` →
+    ``order-item-…``) and is generated when a model is created without one.
     """
 
     __abstract__ = True
@@ -36,7 +36,8 @@ class BaseModel(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 
     def __init__(self, **values: Any) -> None:
-        values.setdefault("id", f"{type(self).__name__.removesuffix('Model').lower()}-{uuid4()}")
+        name = type(self).__name__.removesuffix("Model")
+        values.setdefault("id", f"{re.sub(r'(?<!^)(?=[A-Z])', '-', name).lower()}-{uuid4()}")
         super().__init__(**values)
 
 
@@ -48,14 +49,9 @@ class Database:
         echo: bool = False,
         pool_size: int = 10,
         max_overflow: int = 20,
-        pool_enabled: bool = True,
     ) -> None:
         options: dict[str, Any] = {"echo": echo}
-        if not pool_enabled:
-            # One connection per checkout: required when every request runs on its own
-            # event loop (WSGI servers), since pooled async connections are loop-bound.
-            options["poolclass"] = NullPool
-        elif not dsn.startswith("sqlite"):  # SQLite (tests) takes no pool sizing
+        if not dsn.startswith("sqlite"):  # SQLite (tests) takes no pool sizing
             options.update(pool_size=pool_size, max_overflow=max_overflow, pool_pre_ping=True)
         self.engine: AsyncEngine = create_async_engine(dsn, **options)
 

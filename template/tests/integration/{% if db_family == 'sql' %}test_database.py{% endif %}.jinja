@@ -2,7 +2,7 @@ import pytest
 
 from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
 from {{ module_name }}.contexts.dummy.infrastructure.models import DummyModel
-from {{ module_name }}.contexts.shared.infrastructure.database import Database, current_session
+from {{ module_name }}.contexts.shared.infrastructure.database import BaseModel, Database, current_session
 from {{ module_name }}.core.config import Settings
 
 
@@ -11,9 +11,8 @@ async def test_repositories_need_a_unit_of_work():
         current_session()
 
 
-@pytest.mark.parametrize("pool_enabled", [True, False])
-async def test_database_ping(pool_enabled):
-    database = Database("sqlite+aiosqlite:///:memory:", pool_enabled=pool_enabled)
+async def test_database_ping():
+    database = Database("sqlite+aiosqlite:///:memory:")
     assert await database.ping() is True
     await database.dispose()
 
@@ -38,3 +37,11 @@ def test_models_get_a_prefixed_id_by_default():
     model = DummyModel(name="Widget")
     assert DummyId(model.id).value == model.id  # a valid dummy-<uuid>
     assert DummyModel(id="dummy-x", name="Widget").id == "dummy-x"
+
+
+class OrderItemModel(BaseModel):
+    __tablename__ = "order_items"
+
+
+def test_a_multi_word_model_gets_a_hyphenated_prefix():
+    assert OrderItemModel().id.startswith("order-item-")

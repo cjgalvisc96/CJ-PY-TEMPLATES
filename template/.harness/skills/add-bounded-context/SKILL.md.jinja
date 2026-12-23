@@ -54,9 +54,6 @@ contexts/<name>/
 {%- elif db == 'mongo' %}
 3. **`infrastructure/`** — the repository, built on `Database.collection(...)`
    (`contexts/shared/infrastructure/database.py`).
-{%- else %}
-3. **`infrastructure/`** — the table name and the repository, built on `Database.table(...)`
-   (`contexts/shared/infrastructure/database.py`).
 {%- endif %}
 
 ### 3. Schema
@@ -67,8 +64,6 @@ before committing. (To hand-write one instead: `task alembic:new`.)
 {%- elif migrations == 'atlas' -%}
 `task atlas:diff NAME=add_<name>` generates the SQL migration from the new model; review it
 before committing. (To hand-write one instead: `task atlas:new`, then `task atlas:hash`.)
-{%- elif migrations == 'init' -%}
-Add the table name to `TABLES` in `src/{{ module_name }}/db_init.py`; `task db:init` creates it.
 {%- else -%}
 Nothing to do: MongoDB creates the collection on first write. Create any index the context needs
 where its repository is wired.

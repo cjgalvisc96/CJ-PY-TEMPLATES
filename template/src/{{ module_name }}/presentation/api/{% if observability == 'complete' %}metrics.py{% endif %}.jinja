@@ -4,54 +4,15 @@ Counters live in the process: with several workers, each scrape answers for one 
 """
 
 import time
-{%- if framework == 'flask' %}
-from typing import TYPE_CHECKING, Any
-
-from prometheus_client import Counter, Histogram, make_wsgi_app
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
-{%- else %}
 from typing import Any
 
 from prometheus_client import Counter, Histogram, make_asgi_app
-{%- endif %}
 
 REQUESTS = Counter("http_requests_total", "Total HTTP requests", ["method", "status"])
 LATENCY = Histogram("http_request_duration_seconds", "HTTP request latency (seconds)", ["method"])
 
 METRICS_PATH = "/metrics"
 _NOT_COUNTED = frozenset({METRICS_PATH, "/health"})  # scrapes and health checks are not traffic
-{%- if framework == 'flask' %}
-
-
-class PrometheusMiddleware:
-    """WSGI middleware: serves ``/metrics`` and counts every other request."""
-
-    def __init__(self, app: Callable[..., Iterable[bytes]]) -> None:
-        self._app = app
-        self._metrics = make_wsgi_app()
-
-    def __call__(self, environ: dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
-        path = environ.get("PATH_INFO", "")
-        if path == METRICS_PATH:
-            return self._metrics(environ, start_response)
-        if path in _NOT_COUNTED:
-            return self._app(environ, start_response)
-
-        method, status, started = environ["REQUEST_METHOD"], "500", time.perf_counter()
-
-        def record_status(status_line: str, *args: Any) -> Any:
-            nonlocal status
-            status = status_line.split(" ", 1)[0]
-            return start_response(status_line, *args)
-
-        try:
-            return self._app(environ, record_status)
-        finally:
-            LATENCY.labels(method).observe(time.perf_counter() - started)
-            REQUESTS.labels(method, status).inc()
-{%- else %}
 
 
 class PrometheusMiddleware:
@@ -82,4 +43,3 @@ class PrometheusMiddleware:
         finally:
             LATENCY.labels(method).observe(time.perf_counter() - started)
             REQUESTS.labels(method, status).inc()
-{%- endif %}

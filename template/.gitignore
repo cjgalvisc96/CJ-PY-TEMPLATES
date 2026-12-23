@@ -27,3 +27,6 @@ coverage.xml
 
 # Docs build
 site/
+
+# Written while task check:image scans
+.image.tar

@@ -12,3 +12,4 @@ tests/
 site/
 docs/
 observability/
+.image.tar

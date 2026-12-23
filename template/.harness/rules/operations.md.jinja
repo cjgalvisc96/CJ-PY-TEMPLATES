@@ -1,0 +1,19 @@
+# Rule: Operations
+
+What keeps the service safe to run. `docs/operations.md` explains how to operate it.
+
+- **Secrets** stay out of the repository and the logs. `.env` is git-ignored and `.env.example`
+  holds placeholders only. Never print or commit the contents of `.env`.
+{%- if migrations != 'none' %}
+- **Schema changes** always ship as a new migration (`task {{ migrations }}:diff`, checked by
+  `task {{ migrations }}:check`). Never edit a migration that has been applied, and never run
+  migrations inside the API process.
+{%- endif %}
+- **`/health`** tells the truth: it checks every dependency the service cannot work without and
+  answers `503` when one is down. It is public, so causes go to the logs, not the response.
+- **Telemetry** is wired at the edges (`core/telemetry.py`, `presentation/api/main.py`), never in
+  domain or application code. Log identifiers through `extra=`, and no personal data.
+- **Images**: production runs as a non-root user, without development dependencies. Versions are
+  pinned; Renovate updates them.
+- **Tasks**: `Taskfile.yml` is the single entry point, and CI (`{{ ci_file }}`) runs the same
+  targets. A new check is a task first.

@@ -16,6 +16,8 @@ workflow:
 variables:
   UV_CACHE_DIR: .uv-cache
   UV_LINK_MODE: copy
+  # renovate: datasource=pypi depName=uv
+  UV_VERSION: "0.14.0"
 
 default:
   image: python:{{ python_version }}-slim
@@ -27,11 +29,12 @@ default:
     paths:
       - .uv-cache
   before_script:
-    - pip install --quiet --root-user-action=ignore uv
+    - pip install --quiet --root-user-action=ignore "uv==$UV_VERSION"
     # Task (https://taskfile.dev) from PyPI, so the jobs need no extra tooling.
     - uv tool install --quiet go-task-bin
     - export PATH="$(uv tool dir --bin):$PATH"
-    - uv sync
+    # --locked: fail when uv.lock does not match pyproject.toml, instead of updating it.
+    - uv sync --locked
 
 lint:
   stage: check
@@ -67,13 +70,39 @@ tests:
     MONGO_INITDB_ROOT_USERNAME: {{ module_name }}
     MONGO_INITDB_ROOT_PASSWORD: changeme
     DB_HOST: db
-{%- elif db == 'dynamo' %}
-  services:
-    - name: amazon/dynamodb-local:latest
-      alias: db
-  variables:
-    DYNAMODB_ENDPOINT_URL: http://db:8000
 {%- endif %}
   script:
     - task test:coverage
   coverage: '/Total coverage: (\d+\.\d+)%/'
+
+docs:
+  stage: check
+  script:
+    - task docs:build
+
+# The same scan as `task check:security`, on the scanner's own image. (`task check:image`
+# needs a container engine, which shared runners do not offer without extra privileges.)
+security:
+  stage: check
+  image:
+    name: docker.io/aquasec/trivy:0.77.0
+    entrypoint: [""]
+  cache: []
+  before_script: []
+  script:
+    - trivy fs --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln,secret,misconfig .
+{%- if migrations == 'alembic' %}
+
+migrations:
+  stage: check
+  services:
+    - name: postgres:17-alpine
+      alias: db
+  variables:
+    POSTGRES_DB: {{ db_name }}
+    POSTGRES_USER: {{ module_name }}
+    POSTGRES_PASSWORD: changeme
+    DB_HOST: db
+  script:
+    - task alembic:check
+{%- endif %}

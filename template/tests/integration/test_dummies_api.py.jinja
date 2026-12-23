@@ -33,12 +33,13 @@ async def test_health_and_root(client):
 
 async def test_health_reports_degraded_database(client, container):
     async def failing_ping() -> bool:
-        raise ConnectionError("db down")
+        raise ConnectionError("cannot reach secret-host")
 
     container.shared.database().ping = failing_ping
     health = await client.get("/health")
     assert health.status_code == 503
-    assert health.json()["status"] == "degraded"
+    # the cause is logged, never shown to the caller
+    assert health.json() == {"status": "degraded", "checks": {"database": "error"}}
 
 
 async def test_dummy_crud_roundtrip(client):
@@ -83,4 +84,8 @@ async def test_domain_errors_become_http_errors(client):
 
 async def test_invalid_payload_is_rejected(client):
     assert (await client.post(DUMMIES, json={})).status_code in {400, 422}
+    malformed = {"content": "{not json", "headers": {"content-type": "application/json"}}
+    assert (await client.post(DUMMIES, **malformed)).status_code in {400, 422}
+    url = f"{DUMMIES}/dummy-{uuid4()}"
+    assert (await client.patch(url, **malformed)).status_code in {400, 422}
     assert (await client.get(DUMMIES, params={"limit": 0})).status_code in {400, 422}

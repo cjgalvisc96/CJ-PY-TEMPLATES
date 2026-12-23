@@ -2,7 +2,8 @@
 # Born-green check: generate an app per framework and run its own quality gate.
 #
 #   task test                      every framework
-#   task test FRAMEWORK=flask      just one
+#   task test FRAMEWORK=litestar   just one
+#   task test DB=mongo             on MongoDB, which must be reachable on localhost:27017
 #   task test PYTHON_VERSION=3.14  on another Python version
 #   task test OBSERVABILITY=simple     with the simple observability setup
 #   task test OBSERVABILITY_ENGINE=grafana   with the Grafana stack instead of Datadog
@@ -10,7 +11,7 @@
 set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-read -r -a frameworks <<<"${FRAMEWORK:-fastapi flask falcon litestar}"
+read -r -a frameworks <<<"${FRAMEWORK:-fastapi litestar}"
 
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/template-test.XXXXXX")"
 trap 'rm -rf "$workdir"' EXIT

@@ -17,6 +17,18 @@ def test_generate_is_unique_and_prefixed():
     assert EntityId.generate().value.startswith("entity-")
 
 
+class OrderItemId(EntityId):
+    prefix = "order-item"
+
+
+def test_a_prefix_may_contain_hyphens():
+    generated = OrderItemId.generate()
+    assert OrderItemId(generated.value) == generated
+    for other in (f"order-{UUID}", f"item-{UUID}", UUID):
+        with pytest.raises(DomainValidationError):
+            OrderItemId(other)
+
+
 @pytest.mark.parametrize(
     "raw",
     ["", "not-an-id", UUID, f"other-{UUID}", "dummy-", "dummy-123", f"dummy-{UUID.replace('-', '')}"],

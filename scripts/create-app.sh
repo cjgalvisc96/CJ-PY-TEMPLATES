@@ -2,9 +2,9 @@
 # Scaffold a new application from this template. Driven by environment variables,
 # which `task create-app` fills from its Task variables:
 #
-#   task create-app APP=my-app [FRAMEWORK=fastapi|flask|falcon|litestar]
+#   task create-app APP=my-app [FRAMEWORK=fastapi|litestar]
 #
-# Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=<database>
+# Optional: PYTHON_VERSION=<3.x[.y]>  GIT_REPO=github|gitlab  DB=postgres|mongo
 #           DB_MIGRATION=alembic|atlas
 #           CONTAINER=docker|podman  OWNER=local|dev|prod  OBSERVABILITY=simple|complete
 #           OBSERVABILITY_ENGINE=datadog|grafana
@@ -14,7 +14,7 @@ set -euo pipefail
 
 TEMPLATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEMPLATE_URL="gh:cjgalvisc96/CJ-PY-TEMPLATES"
-FRAMEWORKS="fastapi flask falcon litestar"
+FRAMEWORKS="fastapi litestar"
 COPIER="${COPIER:-uvx --from copier>=9.5,<10 copier}"
 
 app="${APP:-}"
@@ -37,7 +37,7 @@ export SETUP="${SETUP:-true}"
 usage() {
   cat <<USAGE
 Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<version>]
-                       [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>]
+                       [GIT_REPO=github|gitlab] [DB=postgres|mongo] [DB_NAME=<name>]
                        [DB_MIGRATION=alembic|atlas]
                        [CONTAINER=docker|podman] [OWNER=local|dev|prod]
                        [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana]
@@ -48,8 +48,8 @@ Usage: task create-app APP=<name> [FRAMEWORK=<framework>] [PYTHON_VERSION=<versi
   FRAMEWORK       ${FRAMEWORKS// / | } (default: fastapi)
   PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
   GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
-  DB              postgres | mongo | dynamo (default: postgres)
-  DB_NAME         Database name (default: APP with underscores; unused by dynamo)
+  DB              postgres | mongo (default: postgres)
+  DB_NAME         Database name (default: APP with underscores)
   DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           local | dev | prod: the environment (default: local)
@@ -66,7 +66,7 @@ USAGE
 
 die() { echo "create-app: $*" >&2; exit 1; }
 
-[ $# -eq 0 ] || { usage >&2; die "arguments are not supported; pass variables, e.g. APP=my-app FRAMEWORK=flask"; }
+[ $# -eq 0 ] || { usage >&2; die "arguments are not supported; pass variables, e.g. APP=my-app FRAMEWORK=litestar"; }
 [ -n "$app" ] || { usage >&2; die "APP is required"; }
 [[ "$app" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]] \
   || die "invalid app name '$app': use lowercase letters, digits and single dashes (e.g. my-app)"
@@ -81,11 +81,10 @@ case "$git_repo" in
   *) die "unknown GIT_REPO '$git_repo' (choose one of: github, gitlab)" ;;
 esac
 case "$db" in
-  ""|postgres|mongo|dynamo) ;;
+  ""|postgres|mongo) ;;
   postgresql) db=postgres ;;
   mongodb) db=mongo ;;
-  dynamodb) db=dynamo ;;
-  *) die "unknown DB '$db' (choose one of: postgres, mongo, dynamo)" ;;
+  *) die "unknown DB '$db' (choose one of: postgres, mongo)" ;;
 esac
 case "$db_migration" in
   ""|alembic|atlas) ;;
@@ -161,5 +160,6 @@ echo "Next:"
 echo "  cd $dest"
 [ "$SETUP" != false ] || echo "  task env:create   # install dependencies and seed .env"
 echo "  task check:all    # lint, types, dead code, tests + coverage, architecture"
+case "$owner" in ""|local) ;; *) echo "  # set a real DB_PASSWORD in .env: OWNER=$owner refuses the default one" ;; esac
 echo "  task ${container:-docker}:up    # the database and the API on http://localhost:8000"
 echo "  task help"

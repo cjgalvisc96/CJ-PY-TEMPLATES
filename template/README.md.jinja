@@ -70,23 +70,20 @@ Observability is on by default: `task {{ container }}:up` also starts the stack 
 {%- if observability_engine == 'datadog' %} — a local simulated Datadog until you set `DD_API_KEY` and `DD_SIMULATE=false`
 {%- else %} and shows them in Grafana
 {%- endif %}. `OBSERVABILITY_ENABLE=false` turns it off.
-{%- if framework == 'flask' %}
 
-## Flask and async
+## Staying up to date
 
-Use cases and repositories are `async`. Flask is a WSGI framework, so every async view runs on
-its own event loop, and database connections cannot be shared across loops
-{%- if db_family == 'sql' %}: `DB_POOL_ENABLED` defaults to `false` here (one connection per
-transaction). Put a pooling proxy in front of the database if you need pooling under load.
-{%- elif db == 'mongo' %}: the MongoDB client is reopened whenever the loop changes.
-{%- else %}: each DynamoDB operation opens its own connection.
-{%- endif %}
-{%- endif %}
+This project came from [CJ-PY-TEMPLATES](https://github.com/cjgalvisc96/CJ-PY-TEMPLATES) and can take its later versions:
+`task template:check` tells whether there is one and `task template:update` merges it, keeping
+your changes. `.copier-answers.yml` records the version, so never edit it by hand.
+
+`renovate.json` keeps dependencies, images and CI actions current once the
+[Renovate](https://docs.renovatebot.com/) app is enabled for the repository.
 
 ## AI-assisted development
 
 - `AGENTS.md` — the entry point AI tools read; it points into `.harness/`.
-- `.harness/` — everything an agent needs, for any model: role charters (start at
-  `.harness/README.md`), `rules/` (architecture, coding style, testing), `skills/` (adding a
-  bounded context or a use case) and `commands/` (the quality gate).
-- `.claude/` and `CLAUDE.md` — only symlinks into `.harness/`, so Claude Code finds the same files.
+- `.harness/` — everything an agent needs, for any model: `rules/`, `skills/`, `agents/`,
+  `commands/` and `hooks/` (start at `.harness/README.md`).
+- `.claude/` and `CLAUDE.md` — symlinks into `.harness/`, plus `.claude/settings.json`, which runs
+  the lint hook after each edit and denies reading `.env`.

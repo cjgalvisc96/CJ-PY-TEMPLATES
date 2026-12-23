@@ -9,20 +9,20 @@ tasks:
       - task --list-all
 
   create-app:
-    desc: "Scaffold a new app: task create-app APP=my-app [FRAMEWORK=fastapi|flask|falcon|litestar]"
+    desc: "Scaffold a new app: task create-app APP=my-app [FRAMEWORK=fastapi|litestar]"
     summary: |
       Scaffold a new modular-monolith application from this template.
 
         task create-app APP=my-app
         task create-app APP=my-app FRAMEWORK=fastapi PYTHON_VERSION=3.15.0 GIT_REPO=gitlab
-        task create-app APP=my-app FRAMEWORK=flask OUTPUT=~/code DESCRIPTION="Billing service"
+        task create-app APP=my-app FRAMEWORK=litestar OUTPUT=~/code DESCRIPTION="Billing service"
 
       APP             application name in kebab-case (required)
-      FRAMEWORK       fastapi | flask | falcon | litestar (default: fastapi)
+      FRAMEWORK       fastapi | litestar (default: fastapi)
       PYTHON_VERSION  Python version, 3.14 or newer, as 3.x or 3.x.y (default: 3.15.0)
       GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
-      DB              postgres | mongo | dynamo (default: postgres)
-      DB_NAME         database name (default: APP with underscores; unused by dynamo)
+      DB              postgres | mongo (default: postgres)
+      DB_NAME         database name (default: APP with underscores)
       DB_MIGRATION    alembic | atlas: migration tool for PostgreSQL (default: alembic)
       CONTAINER       docker | podman: engine used by the local stack (default: docker)
       OWNER           local | dev | prod: the environment (default: local)
@@ -56,7 +56,7 @@ tasks:
       - ./scripts/create-app.sh
 
   test:
-    desc: "Generate an app per framework and run its quality gate (narrow with FRAMEWORK=flask, PYTHON_VERSION=3.14)"
+    desc: "Generate an app per framework and run its quality gate (narrow with FRAMEWORK=litestar, PYTHON_VERSION=3.14)"
     env:
       FRAMEWORK: "{{.FRAMEWORK}}"
       PYTHON_VERSION: "{{.PYTHON_VERSION}}"
@@ -70,6 +70,38 @@ tasks:
       OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
     cmds:
       - ./scripts/test-template.sh
+
+  test:stack:
+    desc: "Generate an app and run its real stack: build, migrate, start, smoke test, stop (narrow with FRAMEWORK, DB, CONTAINER...)"
+    env:
+      FRAMEWORK: "{{.FRAMEWORK}}"
+      DB: "{{.DB}}"
+      DB_MIGRATION: "{{.DB_MIGRATION}}"
+      CONTAINER: "{{.CONTAINER}}"
+      OBSERVABILITY: "{{.OBSERVABILITY}}"
+      OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
+    cmds:
+      - ./scripts/test-stack.sh
+
+  test:update:
+    desc: Prove that a generated project can take a later version of the template and keep its own changes
+    cmds:
+      - ./scripts/test-update.sh
+
+  release:
+    desc: "Publish the current main as a version, which is what new projects and task template:update get (VERSION=v1.2.0)"
+    requires:
+      vars: [VERSION]
+    preconditions:
+      - sh: echo "{{.VERSION}}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+        msg: "VERSION must look like v1.2.0"
+      - sh: test "$(git branch --show-current)" = main && test -z "$(git status --porcelain)"
+        msg: "Release from a clean main."
+      - sh: git fetch --quiet origin main && test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+        msg: "main differs from origin/main: push (and let CI pass) or pull first."
+    cmds:
+      - git tag --annotate "{{.VERSION}}" --message "{{.VERSION}}"
+      - git push origin "{{.VERSION}}"
 
   install-skill:
     desc: Install the /create-app Claude Code skill for every project (~/.claude/skills)

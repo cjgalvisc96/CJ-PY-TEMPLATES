@@ -11,13 +11,6 @@ dependencies = [
 {%- if framework == 'fastapi' %}
     "fastapi>=0.168",  # built-in OpenTelemetry (FastAPI(telemetry=...))
     "uvicorn[standard]>=0.30",
-{%- elif framework == 'flask' %}
-    "flask[async]>=3.1",
-    "flask-cors>=5.0",
-    "gunicorn>=23.0",
-{%- elif framework == 'falcon' %}
-    "falcon>=4.0",
-    "uvicorn[standard]>=0.30",
 {%- elif framework == 'litestar' %}
     "litestar>=2.25",
     "uvicorn[standard]>=0.30",
@@ -35,26 +28,21 @@ dependencies = [
 {%- endif %}
 {%- elif db == 'mongo' %}
     "pymongo>=4.13",
-{%- elif db == 'dynamo' %}
-    "aioboto3>=13.0",
 {%- endif %}
     "opentelemetry-sdk>=1.46",
     "opentelemetry-exporter-otlp-proto-grpc>=1.46",
 {%- if framework != 'fastapi' %}
-    "opentelemetry-instrumentation-{{ 'wsgi' if framework == 'flask' else 'asgi' }}>=0.67b0",
+    "opentelemetry-instrumentation-asgi>=0.67b0",
 {%- endif %}
 {%- if observability == 'complete' %}
     "opentelemetry-instrumentation-logging>=0.67b0",
-    "opentelemetry-instrumentation-{{ {'sql': 'sqlalchemy', 'mongo': 'pymongo', 'dynamo': 'aiohttp-client'}[db_family] }}>=0.67b0",
+    "opentelemetry-instrumentation-{{ 'sqlalchemy' if db_family == 'sql' else 'pymongo' }}>=0.67b0",
     "prometheus-client>=0.20",
 {%- endif %}
 ]
 
 [project.scripts]
 {{ app_name }}-api = "{{ module_name }}.presentation.api.main:main"
-{%- if db == 'dynamo' %}
-{{ app_name }}-db-init = "{{ module_name }}.db_init:main"
-{%- endif %}
 
 [dependency-groups]
 dev = [
@@ -191,9 +179,6 @@ forbidden_modules = [
     "sqlalchemy",
 {%- elif db == 'mongo' %}
     "pymongo",
-{%- else %}
-    "aioboto3",
-    "boto3",
 {%- endif %}
 ]
 

@@ -2,9 +2,15 @@ version: "3"
 
 vars:
   PY: "uv run"
+  COPIER: "uvx --from 'copier>=9.19,<10' copier"
   SRC: "src/{{ module_name }}"
   CONTAINER: "{{ container }}"
   COMPOSE: "{{ container }} compose"
+  # One scanner for dependencies, secrets, the image and its build file.
+  # renovate: datasource=docker depName=docker.io/aquasec/trivy
+  TRIVY_VERSION: "0.77.0"
+  TRIVY: "{% raw %}{{.CONTAINER}} run --rm -v trivy-cache:/root/.cache -v $PWD:/src:ro -w /src docker.io/aquasec/trivy:{{.TRIVY_VERSION}}{% endraw %}"
+  TRIVY_FLAGS: "--quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1"
   HOST_API_PORT: '{% raw %}{{.HOST_API_PORT | default "8000"}}{% endraw %}'
 {%- if observability_engine == 'datadog' %}
   # DD_SIMULATE=true swaps Datadog for a local fake intake, so no API key is needed.
@@ -15,7 +21,9 @@ vars:
 {%- endif %}
 {%- if migrations == 'atlas' %}
   # The Community edition (Apache 2.0).
-  ATLAS_IMAGE: "docker.io/arigaio/atlas:latest-community"
+  # renovate: datasource=docker depName=docker.io/arigaio/atlas
+  ATLAS_VERSION: "1.4.8-community"
+  ATLAS_IMAGE: "docker.io/arigaio/atlas:{% raw %}{{.ATLAS_VERSION}}{% endraw %}"
   # Expanded by the shell from .env when a task runs.
   ATLAS_URL: "postgres://$DB_USER:$DB_PASSWORD@db:5432/$DB_NAME?sslmode=disable"
 {%- endif %}
@@ -30,6 +38,7 @@ silent: true
 tasks:
   default:
     desc: List available tasks
+    aliases: [help]
     cmds:
       - task --list-all
 
@@ -71,6 +80,19 @@ tasks:
     cmds:
       - "{% raw %}{{.PY}}{% endraw %} lint-imports"
       - "{% raw %}{{.PY}}{% endraw %} pytest tests/architecture -q -n0 -p no:randomly"
+
+  check:security:
+    desc: Scan dependencies for known vulnerabilities, and the files for secrets and misconfiguration (trivy)
+    cmds:
+      - "{% raw %}{{.TRIVY}}{% endraw %} fs {% raw %}{{.TRIVY_FLAGS}}{% endraw %} --scanners vuln,secret,misconfig --skip-dirs .venv --skip-files .env ."
+
+  check:image:
+    desc: Build the production image and scan it (trivy)
+    cmds:
+      - defer: rm -f .image.tar
+      - "{% raw %}{{.CONTAINER}}{% endraw %} build --file {{ container_file }} --target prod --tag local/{{ app_name }}:prod ."
+      - "{% raw %}{{.CONTAINER}}{% endraw %} save --output .image.tar local/{{ app_name }}:prod"
+      - "{% raw %}{{.TRIVY}}{% endraw %} image {% raw %}{{.TRIVY_FLAGS}}{% endraw %} --scanners vuln --input .image.tar"
 
   check:all:
     desc: Run every gate — lint, types, dead code, tests + coverage, architecture
@@ -155,8 +177,10 @@ tasks:
       - echo "API is up → http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}  (logs — task {{ container }}:logs)"
 
   {{ container }}:down:
-    desc: Stop and remove the containers (keeps the database volume)
+    desc: Stop and remove the containers, the observability stack included (keeps the volumes)
     cmds:
+      # First, because it uses the network that the main stack owns.
+      - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} down 2>/dev/null || true"
       - "{% raw %}{{.COMPOSE}}{% endraw %} down"
 
   {{ container }}:logs:
@@ -222,6 +246,12 @@ tasks:
       - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user "$(id -u):$(id -g)" migrate alembic revision -m "{% raw %}{{.NAME}}{% endraw %}"'
       - echo "Edit the new file under migrations/versions/, then run — task alembic:migrate"
 
+  alembic:check:
+    desc: Fail when the models have changes that no migration covers (needs the database of .env)
+    cmds:
+      - "{% raw %}{{.PY}}{% endraw %} alembic upgrade head"
+      - "{% raw %}{{.PY}}{% endraw %} alembic check"
+
   alembic:downgrade:
     desc: Undo the last applied migration
     deps: [{{ container }}:_check]
@@ -266,6 +296,17 @@ tasks:
           --dev-url "postgres://postgres:dev@localhost:5432/postgres?sslmode=disable"
       - echo "Review the new file under migrations/versions/ before committing."
 
+  atlas:check:
+    desc: Fail when the models have changes that no migration covers
+    cmds:
+      - |
+        before=$(ls migrations/versions | wc -l)
+        task atlas:diff NAME=uncovered_change
+        [ "$(ls migrations/versions | wc -l)" = "$before" ] || {
+          echo "The models have changes that no migration covers: review and commit the one just generated."
+          exit 1
+        }
+
   atlas:new:
     desc: Create a new empty versioned migration to hand-edit (NAME=add_something)
     deps: [{{ container }}:_check]
@@ -284,13 +325,6 @@ tasks:
       - |
         {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user "$(id -u):$(id -g)" -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate hash --dir file://versions
-{%- elif migrations == 'init' %}
-
-  # --- Tables ------------------------------------------------------------------
-  db:init:
-    desc: Create the missing DynamoDB tables on the endpoint configured in .env
-    cmds:
-      - "{% raw %}{{.PY}}{% endraw %} {{ app_name }}-db-init"
 {%- endif %}
 
   # --- Observability -----------------------------------------------------------
@@ -357,6 +391,22 @@ tasks:
         fi
         echo "Everything Datadog needs is arriving. Payloads — $intake/payloads?endpoint=<route>"
 {%- endif %}
+
+  # --- Template ----------------------------------------------------------------
+  template:check:
+    desc: Tell whether a newer version of the template this project came from exists
+    cmds:
+      - "{% raw %}{{.COPIER}}{% endraw %} check-update"
+
+  template:update:
+    desc: Bring the project up to the latest template version, keeping local changes (VERSION=v1.2.0 for one)
+    preconditions:
+      - sh: test -z "$(git status --porcelain)"
+        msg: "Commit or stash your changes first, so the update can be reviewed on its own."
+    cmds:
+      - "{% raw %}{{.COPIER}} update --trust --defaults{{if .VERSION}} --vcs-ref {{.VERSION}}{{end}}{% endraw %}"
+      - uv lock
+      - echo "Review with git diff, resolve any conflict markers, run — task check:all — and commit."
 
   # --- Documentation -----------------------------------------------------------
   docs:serve:

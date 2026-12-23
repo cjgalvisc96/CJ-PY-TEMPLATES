@@ -2,6 +2,11 @@
 
 Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) and
 {{ 'Podman' if container == 'podman' else 'Docker' }}. Run `task` to list every task.
+{%- if container == 'podman' %}
+
+`podman compose` runs a compose provider that talks to Podman through its API socket. Enable it
+once: `systemctl --user enable --now podman.socket`.
+{%- endif %}
 
 ## Everyday tasks
 
@@ -20,7 +25,7 @@ Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) an
 |------|------|----------------|
 | Unit | `tests/unit` | Domain and use cases with in-memory fakes — no I/O |
 | Integration | `tests/integration` | Repositories and the HTTP API against a database |
-| Architecture | `tests/architecture` | The import-linter contracts |
+| Architecture | `tests/architecture` | The import-linter contracts, and that the agent harness matches the project |
 
 {% if db_family == 'sql' -%}
 Integration tests run on an in-memory-style **SQLite** file, so they need no running
@@ -29,9 +34,6 @@ exercised by `task {{ container }}:smoke` against the real engine.
 {%- elif db == 'mongo' -%}
 Integration tests need a reachable **MongoDB**: `task test:db` starts the local one. Each
 test works in its own throwaway database, which is dropped afterwards.
-{%- else -%}
-Integration tests run against **moto**, an in-process DynamoDB emulator, so they need no
-running service. Each test gets its own tables.
 {%- endif %}
 
 ```bash
@@ -52,5 +54,19 @@ Tests run in parallel and in random order; add `-n0` to debug one serially:
 | `task check:deadcode` | vulture |
 | `task check:architecture` | import-linter |
 | `task test:coverage` | pytest + coverage |
+| `task check:security` | trivy: known vulnerabilities, secrets, misconfiguration |
+| `task check:image` | trivy, on the production image |
+{%- if migrations != 'none' %}
+| `task {{ migrations }}:check` | every model change has its migration |
+{%- endif %}
 
-CI (`{{ ci_file }}`) runs the same five tasks as independent jobs.
+`task check:all` runs the first five; the others need a container engine{{ ' or the database' if migrations == 'alembic' else '' }}.
+CI (`{{ ci_file }}`) runs {{ 'them all' if git_repo == 'github' else 'all but `check:image`' ~ (' and `atlas:check`' if migrations == 'atlas' else '') }} as independent jobs, and builds these docs.
+
+## Updating from the template
+
+`task template:check` tells whether the template has a newer version. `task template:update`
+merges it into the project: it compares the template version you have with the new one and applies
+only the difference, so your own changes stay. Where both changed the same lines it leaves
+conflict markers, as git does. Run it on a clean working tree, then review, run
+`task check:all` and commit.

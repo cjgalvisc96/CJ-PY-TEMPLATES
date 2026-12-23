@@ -1,11 +1,11 @@
 ---
 name: create-app
 description: >-
-  Scaffold a new modular-monolith Python service (FastAPI, Flask, Falcon or Litestar) from the
+  Scaffold a new modular-monolith Python service (FastAPI or Litestar) from the
   CJ-PY-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new app/service/project from the
-  template, e.g. `/create-app APP=my-app` or `/create-app APP=my-app FRAMEWORK=flask`.
-argument-hint: APP=<name> [FRAMEWORK=fastapi|flask|falcon|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo|dynamo] [DB_NAME=<name>] [DB_MIGRATION=alembic|atlas] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+  template, e.g. `/create-app APP=my-app` or `/create-app APP=my-app FRAMEWORK=litestar`.
+argument-hint: APP=<name> [FRAMEWORK=fastapi|litestar] [PYTHON_VERSION=3.15.0] [GIT_REPO=github|gitlab] [DB=postgres|mongo] [DB_NAME=<name>] [DB_MIGRATION=alembic|atlas] [CONTAINER=docker|podman] [OWNER=local|dev|prod] [OBSERVABILITY=simple|complete] [OBSERVABILITY_ENGINE=datadog|grafana] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create an App
@@ -21,12 +21,12 @@ Arguments: `$ARGUMENTS`
 | Variable | Meaning |
 |----------|---------|
 | `APP` | Application name in kebab-case (`my-app`). The Python package becomes `my_app`. **Required.** |
-| `FRAMEWORK` | `fastapi`, `flask`, `falcon` or `litestar`. Default: `fastapi`. |
+| `FRAMEWORK` | `fastapi` or `litestar`. Default: `fastapi`. |
 | `PYTHON_VERSION` | Python version, `3.14` or newer, as `3.x` or `3.x.y`. Default: `3.15.0`. |
 | `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `gitlab`. |
-| `DB` | `postgres`, `mongo` or `dynamo`. Default: `postgres`. |
-| `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. Not used by DynamoDB. |
-| `DB_MIGRATION` | Migration tool for PostgreSQL: `alembic` (Python revisions) or `atlas` (versioned SQL, Atlas Community edition). Default: `alembic`. Ignored by MongoDB and DynamoDB. |
+| `DB` | `postgres` or `mongo`. Default: `postgres`. |
+| `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. |
+| `DB_MIGRATION` | Migration tool for PostgreSQL: `alembic` (Python revisions) or `atlas` (versioned SQL, Atlas Community edition). Default: `alembic`. Ignored by MongoDB. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
 | `OWNER` | Environment: `local`, `dev` or `prod`. Default: `local`. |
 | `OBSERVABILITY` | `simple` (HTTP traces and metrics, one dashboard) or `complete` (adds database spans, logs, a `/metrics` endpoint and more dashboards). Default: `complete`. |
@@ -40,7 +40,7 @@ Arguments: `$ARGUMENTS`
 ### 1. Resolve the arguments
 
 - If `APP` is missing, ask the user for it. If `FRAMEWORK` is missing, use `fastapi`.
-- If the request was phrased in prose ("create a flask app called billing-api"), translate it
+- If the request was phrased in prose ("create a litestar app called billing-api"), translate it
   into the variables above.
 - `APP` must match `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. If the user gave something else
   (`My App`, `my_app`), propose the kebab-case form and confirm before continuing.
@@ -77,7 +77,7 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
 - Add `-d db=<DB>`, `-d db_name=<DB_NAME>`, `-d container=<CONTAINER>`, `-d owner=<OWNER>` and
   `-d observability=<OBSERVABILITY>` when given (lowercase). Likewise
   `-d observability_engine=<OBSERVABILITY_ENGINE>` and `-d db_migration=<DB_MIGRATION>`.
-  Only `postgres`, `mongo` and `dynamo` exist: for any other database, say so and stop.
+  Only these frameworks and databases exist: for any other, say so and stop.
 - Add `-d description="<DESCRIPTION>"` when one was given.
 - Prefix the command with `SETUP=false ` when the user asked for files only.
 - `--trust` is required: the template's post-render tasks format the code with ruff, run
@@ -95,7 +95,7 @@ Unless `SETUP=false` was given, confirm the project is born green:
 cd <DEST> && task check:all
 ```
 
-With `DB=mongo` or `DB=dynamo` the integration tests need the local database: run
+With `DB=mongo` the integration tests need the local database: run
 `task test:db` first (it needs the container engine). If the engine is unavailable, run the four
 checks that need no database (`task check:linter check:types check:deadcode check:architecture`
 and `task test:unit`) and say that the integration tests were not run.
@@ -117,6 +117,8 @@ task docs:serve          # the project's documentation
 task                     # every task
 ```
 
-Mention that `items` is an example bounded context to copy, rename or delete, that the project
-carries its own agent harness (`.harness/`) and `.claude/` rules and skills
-(`add-bounded-context`, `add-use-case`).
+Mention that `dummy` is an example bounded context to copy, rename or delete, that the project
+carries its own agent harness (`.harness/`, linked from `.claude/`) with rules, skills
+(`add-bounded-context`, `add-use-case`) and specialists (`architect`, `tester`), and that
+`task template:update` brings later template versions into it. With `OWNER=dev` or `prod`, add that
+`DB_PASSWORD` in `.env` must be changed first: the app refuses to start on the default one.

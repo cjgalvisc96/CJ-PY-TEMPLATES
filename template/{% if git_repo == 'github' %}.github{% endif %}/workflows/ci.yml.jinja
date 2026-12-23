@@ -15,75 +15,39 @@ concurrency:
 
 # Every gate is its own job: they run in parallel and report independently, so
 # one failure never hides another. Each job runs the same Taskfile target you
-# run locally.
-{%- if db_family == 'sql' %} No {{ db_title }} needed: the integration tier runs on SQLite.
-{%- else %} The tests job gets a {{ db_title }} service container.
-{%- endif %}
+# run locally. Actions are pinned by commit; Renovate updates them.
 jobs:
-  lint:
-    name: Lint (ruff)
+  gate:
+    name: {% raw %}${{ matrix.gate }}{% endraw %}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gate:
+          - check:linter
+          - check:types
+          - check:deadcode
+          - check:architecture
+{%- if db_family == 'sql' %}
+          - test:coverage # on SQLite: no database needed
+{%- endif %}
+{%- if migrations == 'atlas' %}
+          - atlas:check
+{%- endif %}
+          - check:security
+          - check:image
+          - docs:build
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          enable-cache: true
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          repo-token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
-      - run: uv sync
-      - run: task check:linter
-
-  types:
-    name: Types (pyright)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          repo-token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
-      - run: uv sync
-      - run: task check:types
-
-  deadcode:
-    name: Dead code (vulture)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          repo-token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
-      - run: uv sync
-      - run: task check:deadcode
-
-  architecture:
-    name: Architecture (import-linter)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          repo-token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
-      - run: uv sync
-      - run: task check:architecture
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task {% raw %}${{ matrix.gate }}{% endraw %}
+{%- if db == 'mongo' %}
 
   tests:
-    name: Tests + coverage (pytest)
+    name: test:coverage
     runs-on: ubuntu-latest
-{%- if db == 'mongo' %}
     services:
       db:
         image: mongo:8
@@ -92,21 +56,31 @@ jobs:
           MONGO_INITDB_ROOT_PASSWORD: changeme
         ports:
           - 27017:27017
-{%- elif db == 'dynamo' %}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task test:coverage
+{%- elif migrations == 'alembic' %}
+
+  migrations:
+    name: alembic:check
+    runs-on: ubuntu-latest
     services:
       db:
-        image: amazon/dynamodb-local:latest
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: {{ db_name }}
+          POSTGRES_USER: {{ module_name }}
+          POSTGRES_PASSWORD: changeme
         ports:
-          - 8100:8000
-{%- endif %}
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          enable-cache: true
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
-          repo-token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
-      - run: uv sync
-      - run: task test:coverage
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task alembic:check
+{%- endif %}

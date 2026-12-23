@@ -1,6 +1,5 @@
 """MongoDB persistence (PyMongo's native asyncio driver) and Unit of Work."""
 
-import asyncio
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -16,36 +15,22 @@ type Document = dict[str, Any]
 
 class Database:
     def __init__(self, dsn: str, name: str) -> None:
-        self._dsn = dsn
         self._name = name
-        self._client: AsyncMongoClient[Document] | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
-
-    def _current_client(self) -> AsyncMongoClient[Document]:
-        # An async client is bound to the event loop that first used it. Long-lived
-        # servers have one loop (one client); WSGI servers run each request on its
-        # own loop, so a fresh client is opened whenever the loop changes.
-        loop = asyncio.get_running_loop()
-        if self._client is None or self._loop is not loop:
-            self._client = AsyncMongoClient(self._dsn)
-            self._loop = loop
-        return self._client
+        self._client: AsyncMongoClient[Document] = AsyncMongoClient(dsn)  # connects on first use
 
     def collection(self, name: str) -> AsyncCollection[Document]:
-        return self._current_client()[self._name][name]
+        return self._client[self._name][name]
 
     async def ping(self) -> bool:
-        await self._current_client().admin.command("ping")
+        await self._client.admin.command("ping")
         return True
 
     async def drop(self) -> None:
         """Drop the whole database (test teardown)."""
-        await self._current_client().drop_database(self._name)
+        await self._client.drop_database(self._name)
 
     async def dispose(self) -> None:
-        if self._client is not None and self._loop is asyncio.get_running_loop():
-            await self._client.close()
-        self._client = None
+        await self._client.close()
 
 
 class UnitOfWork:

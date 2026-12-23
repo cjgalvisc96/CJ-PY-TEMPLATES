@@ -14,8 +14,8 @@ if TYPE_CHECKING:
 class EntityId:
     """An immutable identity of the form ``<prefix>-<uuid>``, e.g. ``dummy-3f2a9c1e-…``.
 
-    Subclass per aggregate and set ``prefix``: an id then says what it identifies, and
-    the id of one aggregate is never accepted as another's.
+    Subclass per aggregate and set ``prefix`` (``order``, ``order-item``…): an id then says
+    what it identifies, and the id of one aggregate is never accepted as another's.
     """
 
     prefix: ClassVar[str] = "entity"
@@ -23,9 +23,10 @@ class EntityId:
     value: str
 
     def __post_init__(self) -> None:
-        prefix, _, suffix = str(self.value).partition("-")
+        value, prefix = str(self.value), f"{self.prefix}-"
+        suffix = value.removeprefix(prefix)
         try:
-            valid = prefix == self.prefix and str(UUID(suffix)) == suffix
+            valid = value.startswith(prefix) and str(UUID(suffix)) == suffix
         except ValueError:
             valid = False
         if not valid:

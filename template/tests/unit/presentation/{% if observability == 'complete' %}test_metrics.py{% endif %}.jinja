@@ -1,48 +1,5 @@
 """The /metrics endpoint: requests are counted and exposed in the Prometheus text format."""
-{% if framework == 'flask' %}
-import pytest
-from werkzeug.test import Client
-from werkzeug.wrappers import Response
 
-from {{ module_name }}.presentation.api.metrics import PrometheusMiddleware
-
-
-def _app(environ, start_response):
-    status = 500 if environ["PATH_INFO"] == "/broken" else 201
-    return Response("ok", status=status)(environ, start_response)
-
-
-def _crashing_app(environ, start_response):
-    raise RuntimeError("boom")
-
-
-def _metrics(client: Client) -> str:
-    return client.get("/metrics").get_data(as_text=True)
-
-
-def test_requests_are_counted_by_method_and_status():
-    client = Client(PrometheusMiddleware(_app))
-    assert client.post("/things").status_code == 201
-    assert client.get("/broken").status_code == 500
-    metrics = _metrics(client)
-    assert 'http_requests_total{method="POST",status="201"}' in metrics
-    assert 'http_requests_total{method="GET",status="500"}' in metrics
-    assert 'http_request_duration_seconds_count{method="POST"}' in metrics
-
-
-def test_scrapes_and_health_checks_are_not_counted():
-    client = Client(PrometheusMiddleware(_app))
-    client.put("/health")
-    client.put("/metrics")
-    assert 'method="PUT"' not in _metrics(client)
-
-
-def test_a_crash_counts_as_a_500():
-    client = Client(PrometheusMiddleware(_crashing_app))
-    with pytest.raises(RuntimeError):
-        client.delete("/things")
-    assert 'http_requests_total{method="DELETE",status="500"}' in _metrics(client)
-{%- else %}
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -95,4 +52,3 @@ async def test_other_protocols_pass_through():
 
     await PrometheusMiddleware(lifespan_app)({"type": "lifespan"}, None, None)
     assert seen == ["lifespan"]
-{%- endif %}
