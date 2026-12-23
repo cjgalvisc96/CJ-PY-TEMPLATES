@@ -1,6 +1,6 @@
 -- Baseline schema: dummies.
 -- Every table carries the shared base columns (id, timestamps, soft delete) declared by
--- BaseModel in contexts/shared/infrastructure/sql.py.
+-- BaseModel in contexts/shared/infrastructure/database.py.
 
 CREATE TABLE "dummies" (
     "id"          varchar(64) PRIMARY KEY,

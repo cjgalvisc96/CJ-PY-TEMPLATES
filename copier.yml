@@ -119,7 +119,7 @@ db_migration:
 auth:
   type: bool
   help: Authentication — users, registration, login and the check of who is calling
-  default: true
+  default: false
 
 auth_engine:
   type: str
@@ -132,7 +132,7 @@ auth_engine:
 authorization:
   type: bool
   help: Authorization — what each user may do
-  default: "{{ auth }}"
+  default: false
   when: "{{ auth }}"
 
 authorization_engine:

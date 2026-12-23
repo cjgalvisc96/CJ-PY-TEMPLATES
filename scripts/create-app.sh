@@ -37,9 +37,9 @@ Usage: task create-app APP=<name> [VARIABLE=value ...]
   DB_NAME         Database name (default: APP with underscores)
   DB_MIGRATION    alembic | atlas: migration tool; atlas needs PostgreSQL or Aurora
                   (default: alembic)
-  AUTH            true | false: users, registration and login (default: true)
+  AUTH            true | false: users, registration and login (default: false)
   AUTH_ENGINE     jwt (default: jwt)
-  AUTHORIZATION   true | false: what each user may do; needs AUTH=true (default: true)
+  AUTHORIZATION   true | false: what each user may do; needs AUTH=true (default: false)
   AUTHORIZATION_ENGINE  rbac (default: rbac)
   CONTAINER       docker | podman: engine used by the local stack (default: docker)
   OWNER           local | dev | prod: the environment (default: local)
@@ -128,7 +128,7 @@ if [ "$(lower "${DB_MIGRATION:-}")" = atlas ]; then
     *) die "DB_MIGRATION=atlas needs PostgreSQL or Aurora as the main database: its free edition covers no other" ;;
   esac
 fi
-if [ "$(lower "${AUTH:-}")" = false ] && [ "$(lower "${AUTHORIZATION:-}")" = true ]; then
+if [ "$(lower "${AUTH:-}")" != true ] && [ "$(lower "${AUTHORIZATION:-}")" = true ]; then
   die "AUTHORIZATION=true needs AUTH=true: permissions belong to a user"
 fi
 command -v uv >/dev/null 2>&1 \

@@ -27,8 +27,8 @@ Arguments: `$ARGUMENTS`
 | `DB` | `postgres`, `aurora`, `mongo`, `clickhouse`, `oracle` or `sqlserver`; or several separated by commas, the main one first. Default: `postgres`. |
 | `DB_NAME` | Database name (lowercase letters, digits, underscores). Default: `APP` with underscores. |
 | `DB_MIGRATION` | Migration tool for SQL databases: `alembic` (Python revisions) or `atlas` (versioned SQL, Atlas Community edition; PostgreSQL and Aurora only). Default: `alembic`. Ignored by MongoDB. |
-| `AUTH`, `AUTH_ENGINE` | `true` or `false`: users and login; the engine is `jwt`. Default: `true`. |
-| `AUTHORIZATION`, `AUTHORIZATION_ENGINE` | `true` or `false`: what each user may do; the engine is `rbac`. Needs `AUTH`. Default: `true`. |
+| `AUTH`, `AUTH_ENGINE` | `true` or `false`: users and login; the engine is `jwt`. Default: `false`. |
+| `AUTHORIZATION`, `AUTHORIZATION_ENGINE` | `true` or `false`: what each user may do; the engine is `rbac`. Needs `AUTH=true`. Default: `false`. |
 | `INFRA`, `INFRA_ENGINE` | `true` or `false`: AWS infrastructure in `infra/`; the engine is `terragrunt` or `opentofu`. Default: `false`, `terragrunt`. |
 | `GITOPS`, `GITOPS_ENGINE` | `true` or `false`: Kubernetes manifests in `gitops/`; the engine is `argo`. Default: `false`. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |

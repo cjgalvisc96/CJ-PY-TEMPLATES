@@ -38,11 +38,12 @@ jobs:
         include:
           - {framework: fastapi, db: postgres, observability: complete, engine: datadog, migration: atlas, owner: local}
           - {framework: fastapi, db: mongo, observability: complete, engine: datadog, migration: alembic, owner: prod}
-          - {framework: litestar, db: aurora, observability: simple, engine: grafana, migration: atlas, owner: local, options: "AUTHORIZATION=false"}
-          - {framework: fastapi, db: clickhouse, observability: complete, engine: datadog, migration: alembic, owner: local}
-          - {framework: litestar, db: oracle, observability: complete, engine: grafana, migration: alembic, owner: local, options: "AUTH=false"}
-          - {framework: fastapi, db: sqlserver, observability: complete, engine: datadog, migration: alembic, owner: local}
-          - {framework: fastapi, db: "postgres,clickhouse,oracle", observability: complete, engine: datadog, migration: alembic, owner: local, options: "INFRA=true GITOPS=true GIT_REPO=github"}
+          - {framework: litestar, db: aurora, observability: simple, engine: grafana, migration: atlas, owner: local, options: "AUTH=true"}
+          - {framework: fastapi, db: clickhouse, observability: complete, engine: datadog, migration: alembic, owner: local, options: "AUTH=true AUTHORIZATION=true"}
+          - {framework: litestar, db: oracle, observability: complete, engine: grafana, migration: alembic, owner: local}
+          - {framework: fastapi, db: sqlserver, observability: complete, engine: datadog, migration: alembic, owner: local, options: "AUTH=true AUTHORIZATION=true"}
+          - {framework: fastapi, db: "postgres,clickhouse,oracle", observability: complete, engine: datadog, migration: alembic, owner: local, options: "INFRA=true GITOPS=true GIT_REPO=github AUTH=true AUTHORIZATION=true"}
+          - {framework: litestar, db: mongo, observability: complete, engine: datadog, migration: alembic, owner: local, options: "AUTH=true AUTHORIZATION=true"}
     services:
       mongo: # used by the DB=mongo jobs only
         image: ${{ matrix.db == 'mongo' && 'mongo:8' || '' }}
@@ -78,7 +79,7 @@ jobs:
         working-directory: ${{ runner.temp }}/demo
 
   stack:
-    name: Stack (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.engine }}, ${{ matrix.container }})
+    name: Stack (${{ matrix.framework }}, ${{ matrix.db }}, ${{ matrix.migration }}, ${{ matrix.engine }}, ${{ matrix.container }} ${{ matrix.options }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -88,9 +89,9 @@ jobs:
           - {framework: litestar, db: postgres, migration: atlas, engine: grafana, container: docker}
           - {framework: litestar, db: mongo, migration: alembic, engine: datadog, container: docker}
           - {framework: fastapi, db: mongo, migration: alembic, engine: grafana, container: podman}
-          - {framework: fastapi, db: "clickhouse,postgres", migration: alembic, engine: datadog, container: docker}
-          - {framework: litestar, db: oracle, migration: alembic, engine: datadog, container: docker}
-          - {framework: fastapi, db: sqlserver, migration: alembic, engine: datadog, container: docker}
+          - {framework: fastapi, db: "clickhouse,postgres", migration: alembic, engine: datadog, container: docker, options: "AUTH=true AUTHORIZATION=true"}
+          - {framework: litestar, db: oracle, migration: alembic, engine: datadog, container: docker, options: "AUTH=true AUTHORIZATION=true"}
+          - {framework: fastapi, db: sqlserver, migration: alembic, engine: datadog, container: docker, options: "AUTH=true AUTHORIZATION=true"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,7 +102,7 @@ jobs:
       - run: >-
           task test:stack FRAMEWORK=${{ matrix.framework }} DB=${{ matrix.db }}
           DB_MIGRATION=${{ matrix.migration }} OBSERVABILITY_ENGINE=${{ matrix.engine }}
-          CONTAINER=${{ matrix.container }}
+          CONTAINER=${{ matrix.container }} ${{ matrix.options }}
 
   deployment:
     name: Deployment (${{ matrix.options }})
@@ -110,10 +111,10 @@ jobs:
       fail-fast: false
       matrix:
         include: # `up` deploys to a local AWS (floci) or Kubernetes, and `check` needs neither
-          - {options: "INFRA=true GIT_REPO=github", check: "infra:check infra:cost", up: "infra:up"}
+          - {options: "INFRA=true GIT_REPO=github AUTH=true AUTHORIZATION=true", check: "infra:check infra:cost", up: "infra:up"}
           - {options: "INFRA=true INFRA_ENGINE=opentofu DB=aurora DB_MIGRATION=atlas", check: "infra:check infra:cost", up: "infra:up"}
           - {options: "GITOPS=true GIT_REPO=github", check: "gitops:check", up: "gitops:up"}
-          - {options: "INFRA=true GITOPS=true GIT_REPO=github", check: "infra:check infra:cost gitops:check", up: "gitops:up"}
+          - {options: "INFRA=true GITOPS=true GIT_REPO=github AUTH=true AUTHORIZATION=true", check: "infra:check infra:cost gitops:check", up: "gitops:up"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
