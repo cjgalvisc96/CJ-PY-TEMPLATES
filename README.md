@@ -195,3 +195,7 @@ task test:update                   # update an existing project
 ```
 
 CI runs them on every push to `main` and every pull request.
+
+## License
+
+[MIT](LICENSE)
