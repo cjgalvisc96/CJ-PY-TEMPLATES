@@ -194,7 +194,7 @@ task test:stack                    # run a project for real
 task test:update                   # update an existing project
 ```
 
-CI runs them on every push to `main` and every pull request.
+CI runs them on every push to `main` or `dev` and every pull request.
 
 ## License
 
