@@ -319,7 +319,8 @@ tasks:
         dev={{ app_name }}-atlas-dev
         {% raw %}{{.CONTAINER}}{% endraw %} run -d --rm --name $dev -e POSTGRES_PASSWORD=dev docker.io/library/postgres:17-alpine > /dev/null
         trap '{% raw %}{{.CONTAINER}}{% endraw %} rm -f $dev > /dev/null' EXIT
-        until {% raw %}{{.CONTAINER}}{% endraw %} exec $dev pg_isready -q -U postgres; do sleep 1; done
+        # Over TCP: the socket also answers while the image initialises, just before it restarts.
+        until {% raw %}{{.CONTAINER}}{% endraw %} exec $dev pg_isready -q -h localhost -U postgres; do sleep 1; done
         {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network container:$dev --user {{ user }} \
           -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
           migrate diff {% raw %}{{.NAME}}{% endraw %} --dir file://versions --to file://schema.sql \
