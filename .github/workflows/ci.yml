@@ -48,7 +48,8 @@ jobs:
       mongo: # used by the DB=mongo jobs only
         image: ${{ matrix.db == 'mongo' && 'mongo:8' || '' }}
         env:
-          MONGO_INITDB_ROOT_USERNAME: demo_${{ matrix.framework }}
+          # The package name of the app that scripts/test-template.sh creates.
+          MONGO_INITDB_ROOT_USERNAME: demo_long_service_name_${{ matrix.framework }}
           MONGO_INITDB_ROOT_PASSWORD: changeme
         ports:
           - 27017:27017
