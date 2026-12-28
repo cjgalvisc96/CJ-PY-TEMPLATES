@@ -1,0 +1,21 @@
+# Files that CJ-RUST-TEMPLATES and CJ-GO-TEMPLATES copy from here. Edit them in this repository only,
+# then run `task sync:shared REF=<this branch>` in the other two.
+template/AGENTS.md.jinja
+template/[= _copier_conf.answers_file =].jinja
+template/mkdocs.yml.jinja
+template/observability/[% if obs_stack == 'complete' %]compose.yml[% endif %].jinja
+template/observability/[% if obs_stack == 'complete' %]otel-collector.yaml[% endif %].jinja
+template/observability/[% if obs_stack == 'datadog' %]compose.simulate.yml[% endif %].jinja
+template/observability/[% if obs_stack == 'datadog' %]compose.yml[% endif %].jinja
+template/observability/[% if obs_stack == 'datadog' %]otel-collector.simulate.yaml[% endif %].jinja
+template/observability/[% if obs_stack == 'datadog' %]otel-collector.yaml[% endif %].jinja
+template/observability/[% if obs_stack == 'simple' %]compose.yml[% endif %].jinja
+template/observability/[% if obs_stack == 'simple' %]otel-collector.yaml[% endif %].jinja
+template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/dashboards/[% if observability == 'complete' %]database.json[% endif %].jinja
+template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/dashboards/[% if observability == 'complete' %]request-latency.json[% endif %].jinja
+template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/dashboards/[% if observability == 'complete' %]service-overview.json[% endif %].jinja
+template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/dashboards/[% if observability == 'simple' %]http-overview.json[% endif %]
+template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/provisioning/dashboards/dashboards.yaml
+template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/provisioning/datasources/datasources.yaml.jinja
+template/observability/[% if observability_engine == 'grafana' %]prometheus.yml[% endif %].jinja
+template/observability/[% if observability_engine == 'grafana' %]tempo.yaml[% endif %].jinja
