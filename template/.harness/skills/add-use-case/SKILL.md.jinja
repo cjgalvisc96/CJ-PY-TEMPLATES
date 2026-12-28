@@ -2,7 +2,7 @@
 name: add-use-case
 description: >-
   Add a command (write) or query (read) use case to an existing bounded context, with its input
-  and output dataclasses, constructor-injected ports, DI wiring, a {{ framework_title }} route, and
+  and output dataclasses, constructor-injected ports, DI wiring, a [= framework_title =] route, and
   tests.
 ---
 
@@ -50,7 +50,7 @@ Register it as a provider in the context's `container.py`.
 
 ### 4. Expose it
 
-Add a route in `presentation/api/v1/<context>/{{ routes_module }}.py`: resolve the use case from the
+Add a route in `presentation/api/v1/<context>/[= routes_module =].py`: resolve the use case from the
 container, open a Unit of Work, call it, and map input/output through `serializers.py`. A new kind
 of domain exception gets its HTTP status in `presentation/api/errors.py`.
 

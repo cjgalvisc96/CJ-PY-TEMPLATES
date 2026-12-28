@@ -3,9 +3,9 @@ import logging
 import pytest
 from pydantic import ValidationError
 
-from {{ module_name }}.core.config import Settings, get_settings
-from {{ module_name }}.core.container import build_container
-from {{ module_name }}.core.logging import configure_logging
+from [= module_name =].core.config import Settings, get_settings
+from [= module_name =].core.container import build_container
+from [= module_name =].core.logging import configure_logging
 
 
 def test_configure_logging_sets_level_and_emits_json(capsys):
@@ -26,26 +26,26 @@ def test_configure_logging_sets_level_and_emits_json(capsys):
 def test_settings_split_the_cors_origins():
     settings = Settings(cors_allow_origins="http://a, http://b")
     assert settings.cors_origin_list == ["http://a", "http://b"]
-{%- set dsn = {
+[%- set dsn = {
   'postgres': ['postgresql+asyncpg://', '/d', '?ssl=verify-full'],
   'aurora': ['postgresql+asyncpg://', '/d', '?ssl=verify-full'],
   'mongo': ['mongodb://', '/?authSource=admin', '&tls=true'],
   'clickhouse': ['clickhousedb+async://', '/d', '?secure=true'],
   'oracle': ['oracle+oracledb_async://', '/?service_name=d', '&protocol=tcps'],
   'sqlserver': ['mssql+aioodbc://', '/d?driver=', 'TrustServerCertificate=no'],
-} %}
-{%- for d in databases %}
+} %]
+[%- for d in databases %]
 
 
-def test_the_{{ d.provider }}_dsn():
+def test_the_[= d.provider =]_dsn():
     values = {"host": "h", "port": 1, "name": "d", "user": "u", "password": "p@ss"}
-    settings = Settings(**{f"{{ d.var }}_{key}": value for key, value in values.items()})
+    settings = Settings(**{f"[= d.var =]_{key}": value for key, value in values.items()})
     # the password is escaped
-    assert settings.{{ d.provider }}_dsn.startswith("{{ dsn[d.engine][0] }}u:p%40ss@h:1{{ dsn[d.engine][1] }}")
-    assert "{{ dsn[d.engine][2] }}" not in settings.{{ d.provider }}_dsn
-    assert "{{ dsn[d.engine][2] }}" in settings.model_copy(update={"{{ d.var }}_tls": True}).{{ d.provider }}_dsn
-    assert settings.as_provider_dict()["{{ d.provider }}_dsn"] == settings.{{ d.provider }}_dsn
-{%- endfor %}
+    assert settings.[= d.provider =]_dsn.startswith("[= dsn[d.engine][0] =]u:p%40ss@h:1[= dsn[d.engine][1] =]")
+    assert "[= dsn[d.engine][2] =]" not in settings.[= d.provider =]_dsn
+    assert "[= dsn[d.engine][2] =]" in settings.model_copy(update={"[= d.var =]_tls": True}).[= d.provider =]_dsn
+    assert settings.as_provider_dict()["[= d.provider =]_dsn"] == settings.[= d.provider =]_dsn
+[%- endfor %]
 
 
 def test_get_settings_is_cached_and_feeds_the_container():
@@ -56,12 +56,12 @@ def test_get_settings_is_cached_and_feeds_the_container():
 
 
 SECRETS = {
-{%- for d in databases %}
-    "{{ d.var }}_password": "s3cret",
-{%- endfor %}
-{%- if auth %}
+[%- for d in databases %]
+    "[= d.var =]_password": "s3cret",
+[%- endfor %]
+[%- if auth %]
     "jwt_secret": "s" * 32,
-{%- endif %}
+[%- endif %]
 }
 
 

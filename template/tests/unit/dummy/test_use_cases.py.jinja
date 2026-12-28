@@ -1,13 +1,13 @@
 import pytest
 
 from tests.support.fakes import FakeEventPublisher, FakeDummyRepository
-from {{ module_name }}.contexts.dummy.application.commands import CreateDummyCommand, DeleteDummyCommand, UpdateDummyCommand
-from {{ module_name }}.contexts.dummy.application.dto import CreateDummyInput, UpdateDummyInput
-from {{ module_name }}.contexts.dummy.application.service import DummyContractService
-from {{ module_name }}.contexts.shared.contracts.dummy import DummySummary
-from {{ module_name }}.contexts.dummy.application.queries import GetDummyQuery, ListDummiesQuery
-from {{ module_name }}.contexts.dummy.domain.entities import DummyId
-from {{ module_name }}.contexts.shared.domain.exceptions import DomainValidationError, EntityNotFoundError
+from [= module_name =].contexts.dummy.application.commands import CreateDummyCommand, DeleteDummyCommand, UpdateDummyCommand
+from [= module_name =].contexts.dummy.application.dto import CreateDummyInput, UpdateDummyInput
+from [= module_name =].contexts.dummy.application.service import DummyContractService
+from [= module_name =].contexts.shared.contracts.dummy import DummySummary
+from [= module_name =].contexts.dummy.application.queries import GetDummyQuery, ListDummiesQuery
+from [= module_name =].contexts.dummy.domain.entities import DummyId
+from [= module_name =].contexts.shared.domain.exceptions import DomainValidationError, EntityNotFoundError
 
 MISSING = str(DummyId.generate())
 

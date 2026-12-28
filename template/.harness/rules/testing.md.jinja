@@ -12,15 +12,15 @@ Enforced via `task test:coverage` (part of `task check:all`).
 
 - **Unit** (`tests/unit/`) — the bulk. Domain logic and use cases, exercised against the
   **in-memory fakes** in `tests/support/fakes.py`. No database, no web framework.
-{%- if db_family == 'sql' %}
+[%- if db_family == 'sql' %]
 - **Integration** (`tests/integration/`) — real repositories and the real HTTP API against a
   throwaway SQLite database (the `container` fixture in `tests/conftest.py`). No running service
   needed.
-{%- else %}
+[%- else %]
 - **Integration** (`tests/integration/`) — real repositories and the real HTTP API against the
-  local {{ db_title }} (`task test:db` starts it). The `container` fixture in `tests/conftest.py`
+  local [= db_title =] (`task test:db` starts it). The `container` fixture in `tests/conftest.py`
   isolates every test in its own database.
-{%- endif %}
+[%- endif %]
 - **Architecture** (`tests/architecture/`) — the `import-linter` contracts, and the harness: every task,
   link and skill it names must exist.
 

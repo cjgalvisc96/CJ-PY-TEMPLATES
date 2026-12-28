@@ -28,8 +28,8 @@ def test_contexts_only_talk_through_shared_contracts():
     The only thing a context may import from outside itself is ``contexts.shared``,
     where the contracts between contexts live.
     """
-    contexts = Path("src/{{ module_name }}/contexts")
-    prefix = "{{ module_name }}.contexts."
+    contexts = Path("src/[= module_name =]/contexts")
+    prefix = "[= module_name =].contexts."
     offenders = []
     for path in contexts.rglob("*.py"):
         owner = path.relative_to(contexts).parts[0]

@@ -11,7 +11,7 @@ You own the tests, not the production code. Read `.harness/rules/testing.md`, th
 1. List the behaviours the change adds: the happy path, the edge cases and every error it can
    raise. Coverage shows which lines ran, not which behaviours were asserted.
 2. Write the missing tests in the right tier: use cases in `tests/unit/` with the fakes of
-   `tests/support/fakes.py`; repositories and routes in `tests/integration/`{{ '' if db_family == 'sql' else ' (needs `task test:db`)' }}.
+   `tests/support/fakes.py`; repositories and routes in `tests/integration/`[= '' if db_family == 'sql' else ' (needs `task test:db`)' =].
 3. Make sure each new test can fail: break the behaviour, see it fail, restore the code.
 4. Run `task test:coverage`.
 

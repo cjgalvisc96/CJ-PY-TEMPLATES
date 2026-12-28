@@ -6,8 +6,8 @@ contract type from ``contexts/shared/contracts`` only — never on ``contexts.du
 
 from dependency_injector import containers, providers
 
-from {{ module_name }}.contexts.dummy.domain.entities import Dummy
-from {{ module_name }}.contexts.shared.contracts.dummy import DummyService, DummySummary
+from [= module_name =].contexts.dummy.domain.entities import Dummy
+from [= module_name =].contexts.shared.contracts.dummy import DummyService, DummySummary
 
 
 class _DescribeDummy:

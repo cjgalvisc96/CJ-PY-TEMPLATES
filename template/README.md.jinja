@@ -1,57 +1,57 @@
-# {{ app_name }}
+# [= app_name =]
 
-{{ description }}
+[= description =]
 
-A **modular monolith** on **{{ framework_title }}** and **{{ db_titles }}**: bounded contexts, each
+A **modular monolith** on **[= framework_title =]** and **[= db_titles =]**: bounded contexts, each
 layered as domain → application → infrastructure.
 
 ## Quick start
 
 ```bash
 task env:create          # uv sync + seed .env from .env.example
-task {{ container }}:up           # {{ db_titles }} and the API on http://localhost:8000
-task {{ container }}:smoke        # /health + a dummies round-trip against the running stack
-{%- if db_family != 'sql' %}
-task test:db             # the {{ db_title }} the integration tests run against
-{%- endif %}
+task [= container =]:up           # [= db_titles =] and the API on http://localhost:8000
+task [= container =]:smoke        # /health + a dummies round-trip against the running stack
+[%- if db_family != 'sql' %]
+task test:db             # the [= db_title =] the integration tests run against
+[%- endif %]
 task check:all           # ruff, pyright, vulture, bandit, tests + coverage, import-linter
 task                     # every available task
 ```
 
 Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) and
-{{ 'Podman (with a compose provider)' if container == 'podman' else 'Docker' }}.
+[= 'Podman (with a compose provider)' if container == 'podman' else 'Docker' =].
 
 ## API
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Liveness + database check (`503` when degraded) |
-{%- if auth %}
+[%- if auth %]
 | `POST` | `/api/v1/auth/register` | Create a user |
 | `POST` | `/api/v1/auth/token` | Log in: an access and a refresh token |
 | `POST` | `/api/v1/auth/refresh` | Exchange the refresh token for new ones |
 | `GET` | `/api/v1/auth/me` | Who is calling |
-{%- endif %}
+[%- endif %]
 | `POST` | `/api/v1/dummies` | Create a dummy |
 | `GET` | `/api/v1/dummies?limit=&offset=` | List dummies (paginated) |
 | `GET` | `/api/v1/dummies/{id}` | Get one dummy |
 | `PATCH` | `/api/v1/dummies/{id}` | Update a dummy |
-| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy{{ ' (administrators only)' if authorization else '' }} |
-{%- if auth %}
+| `DELETE` | `/api/v1/dummies/{id}` | Soft-delete a dummy[= ' (administrators only)' if authorization else '' =] |
+[%- if auth %]
 
 Every `/api/v1` endpoint needs `Authorization: Bearer <access token>`, except
 registering, logging in and refreshing.
-{%- if authorization %} New users are
+[%- if authorization %] New users are
 members; `task auth:role EMAIL=you@example.com ROLE=admin` makes one an administrator.
-{%- endif %}
-{%- endif %}
-{%- if framework == 'fastapi' %}
+[%- endif %]
+[%- endif %]
+[%- if framework == 'fastapi' %]
 
 Interactive docs: <http://localhost:8000/docs>.
-{%- elif framework == 'litestar' %}
+[%- elif framework == 'litestar' %]
 
 Interactive docs: <http://localhost:8000/schema>.
-{%- endif %}
+[%- endif %]
 
 `dummy` is an **example** bounded context: a complete vertical slice to copy, rename or delete
 once your own domain exists.
@@ -59,25 +59,25 @@ once your own domain exists.
 ## Layout
 
 ```
-src/{{ module_name }}/
+src/[= module_name =]/
 ├── core/                  # settings, logging, telemetry, the root DI container
 ├── contexts/
 │   ├── shared/            # shared kernel: base classes, contracts/ between contexts, database
 │   └── dummy/             # example bounded context
 │       ├── domain/            # entities.py, events.py, exceptions.py, repositories.py (ports)
 │       ├── application/       # dto.py, commands.py, queries.py — one class per use case
-│       ├── infrastructure/    # the {{ db_title }} repositories
+│       ├── infrastructure/    # the [= db_title =] repositories
 │       └── container.py       # binds each port to its adapter
-└── presentation/api/      # {{ framework_title }}: the only place the web framework is imported
+└── presentation/api/      # [= framework_title =]: the only place the web framework is imported
 tests/                     # unit (fakes) · integration (database + real HTTP) · architecture
-{%- if infra %}
-infra/                     # AWS as code: {{ 'Terragrunt' if infra_engine == 'terragrunt' else 'OpenTofu' }}, one folder per environment
-{%- endif %}
-{%- if gitops %}
+[%- if infra %]
+infra/                     # AWS as code: [= 'Terragrunt' if infra_engine == 'terragrunt' else 'OpenTofu' =], one folder per environment
+[%- endif %]
+[%- if gitops %]
 gitops/                    # Kubernetes manifests, applied by Argo CD
-{%- endif %}
+[%- endif %]
 docs/                      # the documentation site (task docs:serve)
-observability/             # {{ 'OpenTelemetry Collector forwarding to Datadog' if observability_engine == 'datadog' else 'local OpenTelemetry Collector, Tempo, ' ~ ('Loki, ' if observability == 'complete' else '') ~ 'Prometheus, Grafana' }}
+observability/             # [= 'OpenTelemetry Collector forwarding to Datadog' if observability_engine == 'datadog' else 'local OpenTelemetry Collector, Tempo, ' ~ ('Loki, ' if observability == 'complete' else '') ~ 'Prometheus, Grafana' =]
 ```
 
 ## Documentation
@@ -86,10 +86,10 @@ observability/             # {{ 'OpenTelemetry Collector forwarding to Datadog' 
 architecture and its rules, development workflow, operations (containers, database,
 configuration, observability) and deployment.
 
-Observability is on by default: `task {{ container }}:up` also starts the stack that receives {{ 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' }}
-{%- if observability_engine == 'datadog' %} — a local simulated Datadog until you set `DD_API_KEY` and `DD_SIMULATE=false`
-{%- else %} and shows them in Grafana
-{%- endif %}. `OBSERVABILITY_ENABLE=false` turns it off.
+Observability is on by default: `task [= container =]:up` also starts the stack that receives [= 'traces, metrics and logs' if observability == 'complete' else 'traces and metrics' =]
+[%- if observability_engine == 'datadog' %] — a local simulated Datadog until you set `DD_API_KEY` and `DD_SIMULATE=false`
+[%- else %] and shows them in Grafana
+[%- endif %]. `OBSERVABILITY_ENABLE=false` turns it off.
 
 ## Staying up to date
 

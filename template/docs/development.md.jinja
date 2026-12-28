@@ -1,12 +1,12 @@
 # Development
 
 Requirements: [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev/) and
-{{ 'Podman' if container == 'podman' else 'Docker' }}. Run `task` to list every task.
-{%- if container == 'podman' %}
+[= 'Podman' if container == 'podman' else 'Docker' =]. Run `task` to list every task.
+[%- if container == 'podman' %]
 
 `podman compose` runs a compose provider that talks to Podman through its API socket. Enable it
 once: `systemctl --user enable --now podman.socket`.
-{%- endif %}
+[%- endif %]
 
 ## Everyday tasks
 
@@ -14,7 +14,7 @@ once: `systemctl --user enable --now podman.socket`.
 |------|--------------|
 | `task env:create` | Create the virtualenv, install dependencies, seed `.env` |
 | `task run` | Run the API on the host with hot reload (needs the database up) |
-| `task {{ container }}:up` | Start {{ db_titles }} and the API in containers |
+| `task [= container =]:up` | Start [= db_titles =] and the API in containers |
 | `task fix:linter` | Auto-fix lint issues and format |
 | `task check:all` | Every gate: lint, types, dead code, insecure code, tests + coverage, architecture |
 | `task docs:serve` | Serve this documentation on http://127.0.0.1:8001 |
@@ -27,14 +27,14 @@ once: `systemctl --user enable --now podman.socket`.
 | Integration | `tests/integration` | Repositories and the HTTP API against a database |
 | Architecture | `tests/architecture` | The import-linter contracts, and that the agent harness matches the project |
 
-{% if db_family == 'sql' -%}
+[% if db_family == 'sql' -%]
 Integration tests run on an in-memory-style **SQLite** file, so they need no running
-service. They prove the repositories and the API; {{ db_title }}-specific behaviour is
-exercised by `task {{ container }}:smoke` against the real engine.
-{%- elif db == 'mongo' -%}
+service. They prove the repositories and the API; [= db_title =]-specific behaviour is
+exercised by `task [= container =]:smoke` against the real engine.
+[%- elif db == 'mongo' -%]
 Integration tests need a reachable **MongoDB**: `task test:db` starts the local one. Each
 test works in its own throwaway database, which is dropped afterwards.
-{%- endif %}
+[%- endif %]
 
 ```bash
 task test:unit
@@ -57,12 +57,12 @@ Tests run in parallel and in random order; add `-n0` to debug one serially:
 | `task test:coverage` | pytest + coverage |
 | `task check:security` | trivy: known vulnerabilities, secrets, misconfiguration |
 | `task check:image` | trivy, on the production image |
-{%- if migrations != 'none' %}
-| `task {{ migrations }}:check` | every model change has its migration |
-{%- endif %}
+[%- if migrations != 'none' %]
+| `task [= migrations =]:check` | every model change has its migration |
+[%- endif %]
 
-`task check:all` runs the first five; the others need a container engine{{ ' or the database' if migrations == 'alembic' else '' }}.
-CI (`{{ ci_file }}`) runs {{ 'them all' if git_repo == 'github' else 'all but `check:image`' ~ (' and `atlas:check`' if migrations == 'atlas' else '') }} as independent jobs, and builds these docs.
+`task check:all` runs the first five; the others need a container engine[= ' or the database' if migrations == 'alembic' else '' =].
+CI (`[= ci_file =]`) runs [= 'them all' if git_repo == 'github' else 'all but `check:image`' ~ (' and `atlas:check`' if migrations == 'atlas' else '') =] as independent jobs, and builds these docs.
 
 ## Updating from the template
 

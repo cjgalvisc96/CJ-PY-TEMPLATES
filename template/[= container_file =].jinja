@@ -1,0 +1,61 @@
+# syntax=docker/dockerfile:1
+
+# --- Base: shared Python layer ----------------------------------------------
+FROM docker.io/library/python:[= python_version =]-slim AS base
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
+WORKDIR /app
+[%- if 'sqlserver' in [db] + extra_dbs %]
+# What Microsoft's ODBC driver, installed as a Python package, needs from the system.
+RUN apt-get update && apt-get install --yes --no-install-recommends libgssapi-krb5-2 unixodbc \
+    && rm -rf /var/lib/apt/lists/*
+[%- endif %]
+
+# --- Builder: resolve + install runtime dependencies (cached on lockfile) ---
+FROM base AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-default-groups --no-install-project
+COPY README.md ./
+COPY src ./src
+[%- if migrations == 'alembic' %]
+COPY alembic.ini ./
+COPY migrations ./migrations
+[%- endif %]
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-default-groups
+
+# --- Dev: hot reload for local development ----------------------------------
+# The project is installed editable, so the `./src` bind mount from
+# the compose file is what runs; API_RELOAD=1 restarts the server on change.
+FROM base AS dev
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /app /app
+ENV API_RELOAD=1
+EXPOSE 8000
+CMD ["[= app_name =]-api"]
+
+# --- Prod: lean runtime image -----------------------------------------------
+FROM base AS prod
+# Security fixes released since the base image was built; pip is not needed at run time.
+RUN apt-get update && apt-get upgrade --yes && rm -rf /var/lib/apt/lists/* \
+    && pip uninstall --yes --root-user-action=ignore pip \
+    && useradd --create-home --uid 1000 appuser
+[%- if infra %]
+# The certificates of the AWS databases, so that connections to them are verified (<DB>_TLS=true).
+ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /tmp/rds.pem
+RUN cat /tmp/rds.pem >> /etc/ssl/certs/ca-certificates.crt && rm /tmp/rds.pem
+[%- endif %]
+[%- if migrations == 'atlas' and (infra or gitops) %]
+# The deployment runs the migrations with this same image.
+COPY --from=docker.io/arigaio/atlas:1.4.8-community /atlas /usr/local/bin/atlas
+COPY migrations ./migrations
+[%- endif %]
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder --chown=appuser /app /app
+USER appuser
+EXPOSE 8000
+CMD ["[= app_name =]-api"]

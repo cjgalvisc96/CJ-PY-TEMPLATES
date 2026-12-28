@@ -5,7 +5,7 @@ These are hard rules. They are enforced by `import-linter` (`task check:architec
 
 ## Dependency direction
 
-Within every bounded context under `src/{{ module_name }}/contexts/`:
+Within every bounded context under `src/[= module_name =]/contexts/`:
 
 ```
 domain ← application ← infrastructure   (imports point inward, never reversed)
@@ -15,7 +15,7 @@ domain ← application ← infrastructure   (imports point inward, never reverse
   **interfaces**. No database driver, no Pydantic, no framework imports.
 - `application` depends only on `domain`. One class per use case, dependencies injected through
   the constructor, plain dataclasses as input and output.
-- `infrastructure` implements the domain ports on {{ db_title }}.
+- `infrastructure` implements the domain ports on [= db_title =].
 
 ## Keep it simple
 
@@ -47,7 +47,7 @@ binds each port to its adapter.
 
 ## Presentation purity
 
-- {{ framework_title }} is imported in `presentation/` **only** — never in `contexts/` or `core/`.
+- [= framework_title =] is imported in `presentation/` **only** — never in `contexts/` or `core/`.
 - Route handlers call use cases only — no business logic in them.
 - Each handler opens one Unit of Work (`container.shared.unit_of_work().begin()`) around the use
   case call.

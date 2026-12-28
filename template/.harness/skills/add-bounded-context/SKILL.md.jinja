@@ -3,7 +3,7 @@ name: add-bounded-context
 description: >-
   Add a new bounded context as a full vertical slice (domain → application → infrastructure →
   container.py), register it in the root ApplicationContainer, add the import-linter contracts,
-  expose it through the {{ framework_title }} API, and write its tests.
+  expose it through the [= framework_title =] API, and write its tests.
 ---
 
 # Skill: Add a Bounded Context
@@ -21,7 +21,7 @@ skill). A new context is justified only by a genuinely separate domain.
 
 ### 1. Scaffold the slice
 
-Create `src/{{ module_name }}/contexts/<name>/`, one folder per layer and one file per kind of
+Create `src/[= module_name =]/contexts/<name>/`, one folder per layer and one file per kind of
 thing (every folder has an empty `__init__.py`):
 
 ```
@@ -36,10 +36,10 @@ contexts/<name>/
 │   ├── commands.py       # one class per write use case
 │   └── queries.py        # one class per read use case
 ├── infrastructure/
-{%- if db_family == 'sql' %}
+[%- if db_family == 'sql' %]
 │   ├── models.py         # SQLAlchemy models
-{%- endif %}
-│   └── repositories.py   # the {{ db_title }} repository
+[%- endif %]
+│   └── repositories.py   # the [= db_title =] repository
 └── container.py          # <Name>Container: binds the port to the repository
 ```
 
@@ -47,27 +47,27 @@ contexts/<name>/
 
 1. **`domain/`** — pure Python: the aggregate, its id, its errors and the repository interface.
 2. **`application/`** — use cases that depend only on the domain interfaces.
-{%- if db_family == 'sql' %}
+[%- if db_family == 'sql' %]
 3. **`infrastructure/`** — a SQLAlchemy model extending the shared `BaseModel`
    (`contexts/shared/infrastructure/sql.py`: prefixed id, timestamps, soft delete) and the
    repository, which works on `current_session()`.
-{%- elif db == 'mongo' %}
+[%- elif db == 'mongo' %]
 3. **`infrastructure/`** — the repository, built on `MongoDatabase.collection(...)`
    (`contexts/shared/infrastructure/mongo.py`).
-{%- endif %}
+[%- endif %]
 
 ### 3. Schema
 
-{% if migrations == 'alembic' -%}
+[% if migrations == 'alembic' -%]
 `task alembic:diff NAME=add_<name>` generates the migration from the new model; review it
 before committing. (To hand-write one instead: `task alembic:new`.)
-{%- elif migrations == 'atlas' -%}
+[%- elif migrations == 'atlas' -%]
 `task atlas:diff NAME=add_<name>` generates the SQL migration from the new model; review it
 before committing. (To hand-write one instead: `task atlas:new`, then `task atlas:hash`.)
-{%- else -%}
+[%- else -%]
 Nothing to do: MongoDB creates the collection on first write. Create any index the context needs
 where its repository is wired.
-{%- endif %}
+[%- endif %]
 
 ### 4. Register the container
 
@@ -104,17 +104,17 @@ Contexts never import each other; they talk through `contexts/shared/contracts/`
 
 - add a **layers** contract for the new context;
 - add the context to the **domain purity**, **shared kernel** and **presentation** contracts;
-- {{ 'add it to' if auth else 'enable' }} the **independence** contract ({{ 'in' if auth else 'commented template in' }} `pyproject.toml`){{ '' if auth else ' listing every
-  context' }}.
+- [= 'add it to' if auth else 'enable' =] the **independence** contract ([= 'in' if auth else 'commented template in' =] `pyproject.toml`)[= '' if auth else ' listing every
+  context' =].
 
 ### 6. Presentation
 
-Add `presentation/api/v1/<name>/{serializers.py,{{ routes_module }}.py}` and register it in
+Add `presentation/api/v1/<name>/{serializers.py,[= routes_module =].py}` and register it in
 `presentation/api/app.py`.
-{%- if authorization %} Protect every route with `require("<name>s:read")` (or `write`, `delete`…) and grant those
+[%- if authorization %] Protect every route with `require("<name>s:read")` (or `write`, `delete`…) and grant those
 permissions to roles in `contexts/auth/domain/roles.py`.
-{%- elif auth %} Protect every route as the dummies' ones are ({{ '`Depends(get_principal)`' if framework == 'fastapi' else 'the `authenticated` guard' }}).
-{%- endif %}
+[%- elif auth %] Protect every route as the dummies' ones are ([= '`Depends(get_principal)`' if framework == 'fastapi' else 'the `authenticated` guard' =]).
+[%- endif %]
 
 ### 7. Tests
 

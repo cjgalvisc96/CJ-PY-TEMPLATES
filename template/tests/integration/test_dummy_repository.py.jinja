@@ -1,7 +1,7 @@
 import pytest
 
-from {{ module_name }}.contexts.dummy.domain.entities import Dummy
-from {{ module_name }}.contexts.dummy.domain.entities import DummyId
+from [= module_name =].contexts.dummy.domain.entities import Dummy
+from [= module_name =].contexts.dummy.domain.entities import DummyId
 
 
 async def _add_dummy(container, name="Widget"):

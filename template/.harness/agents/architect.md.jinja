@@ -17,7 +17,7 @@ Check, in this order:
    kernel, presentation, and independence once there are two contexts). The linter cannot notice a
    context that nobody listed.
 3. Each piece of logic is in the right layer: invariants in the aggregate, orchestration in the use
-   case, {{ db_title }} in `infrastructure/`, HTTP in `presentation/`.
+   case, [= db_title =] in `infrastructure/`, HTTP in `presentation/`.
 4. Contexts exchange ids and plain values through `contexts/shared/contracts/`, never entities,
    database models or another context's DTOs.
 5. Nothing is there for a hypothetical future: an unused port, layer, base class or option is a

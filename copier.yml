@@ -5,6 +5,15 @@
 _min_copier_version: "9.5.0"
 _subdirectory: template
 _templates_suffix: .jinja
+# Delimiters that no generated file uses, so that Task, GitHub Actions and Grafana can keep
+# their own {{ }} without escapes.
+_envops:
+  variable_start_string: "[="
+  variable_end_string: "=]"
+  block_start_string: "[%"
+  block_end_string: "%]"
+  comment_start_string: "[#"
+  comment_end_string: "#]"
 # Each project records its answers and the template version it came from, which is what lets
 # `task template:update` bring later versions of this template into it.
 _answers_file: .copier-answers.yml
@@ -28,28 +37,28 @@ _tasks:
       if [ "${SETUP:-true}" != false ]; then
       uv sync --quiet && { [ -f .env ] || cp .env.example .env; };
       fi
-    when: "{{ _copier_operation == 'copy' }}"
+    when: "[= _copier_operation == 'copy' =]"
   # A first commit, so the scaffold is a clean baseline to build on. Only when the destination is not already inside a git repository: an existing
   # repository (e.g. a fresh clone) is left for its owner to commit.
   - command: >-
       if [ "${SETUP:-true}" != false ] && ! git rev-parse --git-dir >/dev/null 2>&1; then
       git init --quiet --initial-branch=main && git add --all &&
-      { git commit --quiet --message "chore: scaffold {{ app_name }} from the {{ framework }} template"
+      { git commit --quiet --message "chore: scaffold [= app_name =] from the [= framework =] template"
       || echo "First commit skipped: configure git user.name/user.email, then commit." >&2; };
       fi
-    when: "{{ _copier_operation == 'copy' }}"
+    when: "[= _copier_operation == 'copy' =]"
 
 _message_after_copy: |
-  Project "{{ app_name }}" ({{ framework_title }}) generated in {{ _copier_conf.dst_path }}
+  Project "[= app_name =]" ([= framework_title =]) generated in [= _copier_conf.dst_path =]
 
 app_name:
   type: str
   help: Application name (kebab-case — used for the distribution, containers and CLI)
   placeholder: my-app
   validator: >-
-    {% if not (app_name | regex_search('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')) %}
+    [% if not (app_name | regex_search('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')) %]
     Use lowercase letters, digits and single dashes; start with a letter (e.g. my-app).
-    {% endif %}
+    [% endif %]
 
 framework:
   type: str
@@ -62,13 +71,13 @@ framework:
 module_name:
   type: str
   help: Python package name
-  default: "{{ app_name | replace('-', '_') }}"
+  default: "[= app_name | replace('-', '_') =]"
   validator: >-
-    {% if not (module_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    [% if not (module_name | regex_search('^[a-z][a-z0-9_]*$')) %]
     Must be a valid lowercase Python identifier.
-    {% elif module_name in ['fastapi', 'litestar', 'tests', 'pydantic', 'sqlalchemy'] %}
-    "{{ module_name }}" would shadow a dependency — pick another name.
-    {% endif %}
+    [% elif module_name in ['fastapi', 'litestar', 'tests', 'pydantic', 'sqlalchemy'] %]
+    "[= module_name =]" would shadow a dependency — pick another name.
+    [% endif %]
 
 db:
   type: str
@@ -94,16 +103,16 @@ extra_dbs:
     Oracle: oracle
     SQL Server: sqlserver
   default: []
-  validator: "{% if db in extra_dbs %}{{ db }} is already the main database.{% endif %}"
+  validator: "[% if db in extra_dbs %][= db =] is already the main database.[% endif %]"
 
 db_name:
   type: str
   help: Database name
-  default: "{{ module_name }}"
+  default: "[= module_name =]"
   validator: >-
-    {% if not (db_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    [% if not (db_name | regex_search('^[a-z][a-z0-9_]*$')) %]
     Use lowercase letters, digits and underscores, starting with a letter (e.g. billing).
-    {% endif %}
+    [% endif %]
 
 db_migration:
   type: str
@@ -114,7 +123,7 @@ db_migration:
     Alembic: alembic
     Atlas: atlas
   default: alembic
-  when: "{{ db in ['postgres', 'aurora'] }}"
+  when: "[= db in ['postgres', 'aurora'] =]"
 
 auth:
   type: bool
@@ -127,13 +136,13 @@ auth_engine:
   choices:
     JWT (signed access and refresh tokens): jwt
   default: jwt
-  when: "{{ auth }}"
+  when: "[= auth =]"
 
 authorization:
   type: bool
   help: Authorization — what each user may do
   default: false
-  when: "{{ auth }}"
+  when: "[= auth =]"
 
 authorization_engine:
   type: str
@@ -141,7 +150,7 @@ authorization_engine:
   choices:
     RBAC (roles with permissions): rbac
   default: rbac
-  when: "{{ authorization }}"
+  when: "[= authorization =]"
 
 infra:
   type: bool
@@ -155,7 +164,7 @@ infra_engine:
     Terragrunt, running Terraform: terragrunt
     OpenTofu: opentofu
   default: terragrunt
-  when: "{{ infra }}"
+  when: "[= infra =]"
 
 gitops:
   type: bool
@@ -168,7 +177,7 @@ gitops_engine:
   choices:
     Argo CD: argo
   default: argo
-  when: "{{ gitops }}"
+  when: "[= gitops =]"
 
 container:
   type: str
@@ -212,9 +221,9 @@ python_version:
   help: Python version (3.14 or newer), e.g. 3.15 or 3.15.0
   default: "3.15.0"
   validator: >-
-    {% if not (python_version | regex_search('^3\\.(1[4-9]|[2-9][0-9])(\\.[0-9]+)?$')) %}
+    [% if not (python_version | regex_search('^3\\.(1[4-9]|[2-9][0-9])(\\.[0-9]+)?$')) %]
     Use a 3.x or 3.x.y version, 3.14 or newer (the code relies on 3.14 annotation semantics).
-    {% endif %}
+    [% endif %]
 
 git_repo:
   type: str
@@ -227,7 +236,7 @@ git_repo:
 description:
   type: str
   help: One-line project description
-  default: "{{ app_name }} - a modular-monolith service"
+  default: "[= app_name =] - a modular-monolith service"
 
 author_name:
   type: str
@@ -243,7 +252,7 @@ author_email:
 python_minor:
   type: str
   when: false
-  default: "{{ python_version.split('.')[:2] | join('.') }}"
+  default: "[= python_version.split('.')[:2] | join('.') =]"
 
 # Every chosen database, the main one first. `var`, `env`, `service` and `provider` are what it is
 # called in the settings, the environment, the compose file and the container; the main one keeps
@@ -252,20 +261,20 @@ databases:
   type: yaml
   when: false
   default: |-
-    {%- set specs = {
+    [%- set specs = {
       'postgres': {'title': 'PostgreSQL', 'family': 'sql', 'port': 5432},
       'aurora': {'title': 'Aurora PostgreSQL', 'family': 'sql', 'port': 5432},
       'mongo': {'title': 'MongoDB', 'family': 'mongo', 'port': 27017},
       'clickhouse': {'title': 'ClickHouse', 'family': 'sql', 'port': 8123},
       'oracle': {'title': 'Oracle', 'family': 'sql', 'port': 1521},
       'sqlserver': {'title': 'SQL Server', 'family': 'sql', 'port': 1433},
-    } %}
-    {%- set taken = [] %}
+    } %]
+    [%- set taken = [] %]
     [
-    {%- for engine in [db] + extra_dbs %}
-    {%- set main = loop.first %}
-    {%- set spec = specs[engine] %}
-    {{ {
+    [%- for engine in [db] + extra_dbs %]
+    [%- set main = loop.first %]
+    [%- set spec = specs[engine] %]
+    [= {
       'engine': engine, 'main': main, 'title': spec.title, 'family': spec.family, 'port': spec.port,
       'host_port': spec.port + (1 if spec.port in taken else 0),
       'var': 'db' if main else engine, 'env': 'DB' if main else engine | upper,
@@ -273,96 +282,96 @@ databases:
       'uow': 'unit_of_work' if main else engine ~ '_unit_of_work',
       'user': 'sa' if engine == 'sqlserver' else module_name,
       'password': 'Changeme-1' if engine == 'sqlserver' else 'changeme',
-    } | to_json }},
-    {%- set _ = taken.append(spec.port) %}
-    {%- endfor %}
+    } | to_json =],
+    [%- set _ = taken.append(spec.port) %]
+    [%- endfor %]
     ]
 
 db_family:
   type: str
   when: false
-  default: "{{ databases[0].family }}"
+  default: "[= databases[0].family =]"
 
 db_title:
   type: str
   when: false
-  default: "{{ databases[0].title }}"
+  default: "[= databases[0].title =]"
 
 # "PostgreSQL, ClickHouse and MongoDB", for the documentation.
 db_titles:
   type: str
   when: false
   default: >-
-    {%- set titles = databases | map(attribute='title') | list -%}
-    {{ titles[0] if titles | length == 1 else titles[:-1] | join(', ') ~ ' and ' ~ titles[-1] }}
+    [%- set titles = databases | map(attribute='title') | list -%]
+    [= titles[0] if titles | length == 1 else titles[:-1] | join(', ') ~ ' and ' ~ titles[-1] =]
 
 db_port:
   type: str
   when: false
-  default: "{{ databases[0].port }}"
+  default: "[= databases[0].port =]"
 
 has_sql:
   type: bool
   when: false
-  default: "{{ databases | selectattr('family', 'equalto', 'sql') | list | length > 0 }}"
+  default: "[= databases | selectattr('family', 'equalto', 'sql') | list | length > 0 =]"
 
 has_mongo:
   type: bool
   when: false
-  default: "{{ databases | selectattr('family', 'equalto', 'mongo') | list | length > 0 }}"
+  default: "[= databases | selectattr('family', 'equalto', 'mongo') | list | length > 0 =]"
 
 # How the schema of the main database is managed: Alembic revisions, versioned SQL applied by
 # Atlas (whose free edition covers PostgreSQL only), or nothing at all.
 migrations:
   type: str
   when: false
-  default: "{{ 'none' if db == 'mongo' else db_migration if db in ['postgres', 'aurora'] else 'alembic' }}"
+  default: "[= 'none' if db == 'mongo' else db_migration if db in ['postgres', 'aurora'] else 'alembic' =]"
 
 # Which local stack `observability/` holds: datadog, or the simple/complete Grafana one.
 obs_stack:
   type: str
   when: false
-  default: "{{ 'datadog' if observability_engine == 'datadog' else observability }}"
+  default: "[= 'datadog' if observability_engine == 'datadog' else observability =]"
 
 compose_file:
   type: str
   when: false
-  default: "{{ 'compose.yml' if container == 'podman' else 'docker-compose.yml' }}"
+  default: "[= 'compose.yml' if container == 'podman' else 'docker-compose.yml' =]"
 
 container_file:
   type: str
   when: false
-  default: "{{ 'Containerfile' if container == 'podman' else 'Dockerfile' }}"
+  default: "[= 'Containerfile' if container == 'podman' else 'Dockerfile' =]"
 
 # Where the pipeline pushes the image. With infra it is the ECR repository of infra/account.
 registry:
   type: str
   when: false
   default: >-
-    {{ ('CHANGE-ME.dkr.ecr.us-east-1.amazonaws.com/' ~ app_name) if infra
-    else {'github': 'ghcr.io/CHANGE-ME/', 'gitlab': 'registry.gitlab.com/CHANGE-ME/'}[git_repo] ~ app_name }}
+    [= ('CHANGE-ME.dkr.ecr.us-east-1.amazonaws.com/' ~ app_name) if infra
+    else {'github': 'ghcr.io/CHANGE-ME/', 'gitlab': 'registry.gitlab.com/CHANGE-ME/'}[git_repo] ~ app_name =]
 
 repository_url:
   type: str
   when: false
-  default: "https://{{ {'github': 'github.com', 'gitlab': 'gitlab.com'}[git_repo] }}/CHANGE-ME/{{ app_name }}.git"
+  default: "https://[= {'github': 'github.com', 'gitlab': 'gitlab.com'}[git_repo] =]/CHANGE-ME/[= app_name =].git"
 
 repository_class:
   type: str
   when: false
-  default: "{{ {'sql': 'SqlAlchemyDummyRepository', 'mongo': 'MongoDummyRepository'}[db_family] }}"
+  default: "[= {'sql': 'SqlAlchemyDummyRepository', 'mongo': 'MongoDummyRepository'}[db_family] =]"
 
 ci_file:
   type: str
   when: false
-  default: "{{ {'github': '.github/workflows/ci.yml', 'gitlab': '.gitlab-ci.yml'}[git_repo] }}"
+  default: "[= {'github': '.github/workflows/ci.yml', 'gitlab': '.gitlab-ci.yml'}[git_repo] =]"
 
 framework_title:
   type: str
   when: false
-  default: "{{ {'fastapi': 'FastAPI', 'litestar': 'Litestar'}[framework] }}"
+  default: "[= {'fastapi': 'FastAPI', 'litestar': 'Litestar'}[framework] =]"
 
 routes_module:
   type: str
   when: false
-  default: "{{ {'fastapi': 'routers', 'litestar': 'controllers'}[framework] }}"
+  default: "[= {'fastapi': 'routers', 'litestar': 'controllers'}[framework] =]"

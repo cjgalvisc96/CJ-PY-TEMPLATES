@@ -1,69 +1,69 @@
 [project]
-name = "{{ app_name }}"
+name = "[= app_name =]"
 version = "0.1.0"
-description = "{{ description | replace('\\', '\\\\') | replace('"', '\\"') }}"
+description = "[= description | replace('\\', '\\\\') | replace('"', '\\"') =]"
 readme = "README.md"
-requires-python = ">={{ python_minor }}"
-{%- if author_name %}
-authors = [{ name = "{{ author_name }}"{% if author_email %}, email = "{{ author_email }}"{% endif %} }]
-{%- endif %}
+requires-python = ">=[= python_minor =]"
+[%- if author_name %]
+authors = [{ name = "[= author_name =]"[% if author_email %], email = "[= author_email =]"[% endif %] }]
+[%- endif %]
 dependencies = [
-{%- if framework == 'fastapi' %}
+[%- if framework == 'fastapi' %]
     "fastapi>=0.168",  # built-in OpenTelemetry (FastAPI(telemetry=...))
     "uvicorn[standard]>=0.30",
-{%- elif framework == 'litestar' %}
+[%- elif framework == 'litestar' %]
     "litestar>=2.25",
     "uvicorn[standard]>=0.30",
-{%- endif %}
+[%- endif %]
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "dependency-injector>=4.41",
-{%- if auth %}
+[%- if auth %]
     "argon2-cffi>=25.1",
     "pyjwt>=2.10",
-{%- endif %}
-{%- if has_sql %}
+[%- endif %]
+[%- if has_sql %]
     "sqlalchemy[asyncio]>=2.1",
-{%- endif %}
-{%- if migrations == 'alembic' %}
+[%- endif %]
+[%- if migrations == 'alembic' %]
     "alembic>=1.13",
-{%- endif %}
-{%- set engines = [db] + extra_dbs %}
-{%- if 'postgres' in engines or 'aurora' in engines %}
+[%- endif %]
+[%- set engines = [db] + extra_dbs %]
+[%- if 'postgres' in engines or 'aurora' in engines %]
     "asyncpg>=0.29",
-{%- endif %}
-{%- if 'clickhouse' in engines %}
+[%- endif %]
+[%- if 'clickhouse' in engines %]
     "clickhouse-connect[sqlalchemy-async]>=1.14",
-{%- endif %}
-{%- if 'oracle' in engines %}
+[%- endif %]
+[%- if 'oracle' in engines %]
     "oracledb>=26.2",
-{%- endif %}
-{%- if 'sqlserver' in engines %}
+[%- endif %]
+[%- if 'sqlserver' in engines %]
     "aioodbc>=0.5",
     "mssql-python-odbc>=18.7",  # Microsoft's ODBC driver, so the system needs none
-{%- endif %}
-{%- if 'mongo' in engines %}
+[%- endif %]
+[%- if 'mongo' in engines %]
     "pymongo>=4.13",
-{%- endif %}
+[%- endif %]
     "opentelemetry-sdk>=1.46",
     "opentelemetry-exporter-otlp-proto-grpc>=1.46",
-{%- if framework != 'fastapi' %}
+[%- if framework != 'fastapi' %]
     "opentelemetry-instrumentation-asgi>=0.67b0",
-{%- endif %}
-{%- if observability == 'complete' %}
+[%- endif %]
+[%- if observability == 'complete' %]
     "opentelemetry-instrumentation-logging>=0.67b0",
-{%- if has_sql %}
+[%- if has_sql %]
     "opentelemetry-instrumentation-sqlalchemy>=0.67b0",
-{%- endif %}
-{%- if has_mongo %}
+[%- endif %]
+[%- if has_mongo %]
     "opentelemetry-instrumentation-pymongo>=0.67b0",
-{%- endif %}
+[%- endif %]
     "prometheus-client>=0.20",
-{%- endif %}
+[%- endif %]
 ]
 
 [project.scripts]
-{{ app_name }}-api = "{{ module_name }}.presentation.api.main:main"
+[= app_name =]-api = "[= module_name =].presentation.api.main:main"
 
 [dependency-groups]
 dev = [
@@ -72,9 +72,9 @@ dev = [
     "import-linter>=2.0",
     "vulture>=2.11",
     "bandit>=1.9",
-{%- if migrations == 'atlas' %}
+[%- if migrations == 'atlas' %]
     "atlas-provider-sqlalchemy>=0.2",  # prints the models' DDL for `task atlas:diff`
-{%- endif %}
+[%- endif %]
 ]
 test = [
     "pytest>=8.2",
@@ -82,9 +82,9 @@ test = [
     "pytest-cov>=5.0",
     "pytest-xdist>=3.5",      # parallel test execution (-n)
     "pytest-randomly>=3.15",  # randomized test order each run
-{%- if has_sql %}
+[%- if has_sql %]
     "aiosqlite>=0.20",
-{%- endif %}
+[%- endif %]
     "httpx>=0.27",
 ]
 docs = [
@@ -101,11 +101,11 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/{{ module_name }}"]
+packages = ["src/[= module_name =]"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py{{ python_minor | replace('.', '') }}"
+target-version = "py[= python_minor | replace('.', '') =]"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -114,12 +114,12 @@ src = ["src", "tests"]
 # Pydantic fields, route-handler parameters) under `TYPE_CHECKING`, which
 # breaks ORM mapping and request parsing.
 select = ["E", "F", "I", "N", "UP", "B", "C4", "SIM", "RUF"]
-{%- if framework == 'fastapi' %}
+[%- if framework == 'fastapi' %]
 ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
-{%- endif %}
+[%- endif %]
 
 [tool.ruff.lint.isort]
-known-first-party = ["{{ module_name }}"]
+known-first-party = ["[= module_name =]"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -133,7 +133,7 @@ addopts = "-q -n 4 --dist loadscope"
 
 [tool.coverage.run]
 branch = true
-source = ["src/{{ module_name }}"]
+source = ["src/[= module_name =]"]
 omit = [
     "*/main.py",  # server bootstrap entrypoint
     "*/core/telemetry.py",  # OpenTelemetry wiring, needs a collector
@@ -146,7 +146,7 @@ exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if TYPE_CHECK
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "{{ python_minor }}"
+pythonVersion = "[= python_minor =]"
 typeCheckingMode = "standard"
 reportMissingImports = true
 
@@ -155,7 +155,7 @@ paths = ["src"]
 min_confidence = 70
 
 [tool.importlinter]
-root_packages = ["{{ module_name }}"]
+root_packages = ["[= module_name =]"]
 include_external_packages = true
 
 # --- Layered architecture per bounded context: domain <- application <- infrastructure ---
@@ -163,104 +163,104 @@ include_external_packages = true
 name = "Shared context layering"
 type = "layers"
 layers = ["infrastructure", "application", "domain"]
-containers = ["{{ module_name }}.contexts.shared"]
+containers = ["[= module_name =].contexts.shared"]
 exhaustive = false
 
-{% if auth -%}
+[% if auth -%]
 [[tool.importlinter.contracts]]
 name = "Auth context layering"
 type = "layers"
 layers = ["infrastructure", "application", "domain"]
-containers = ["{{ module_name }}.contexts.auth"]
+containers = ["[= module_name =].contexts.auth"]
 exhaustive = false
 
-{% endif -%}
+[% endif -%]
 [[tool.importlinter.contracts]]
 name = "Dummy context layering"
 type = "layers"
 layers = ["infrastructure", "application", "domain"]
-containers = ["{{ module_name }}.contexts.dummy"]
+containers = ["[= module_name =].contexts.dummy"]
 exhaustive = false
 
 # --- Bounded-context isolation ---
 # Contexts talk to each other only through the contracts in
 # `contexts/shared/contracts/` (messages + a service Protocol, like a .proto).
-{%- if auth %}
+[%- if auth %]
 # List every context here:
 [[tool.importlinter.contracts]]
 name = "Bounded contexts are independent"
 type = "independence"
-modules = ["{{ module_name }}.contexts.auth", "{{ module_name }}.contexts.dummy"]
-{%- else %}
+modules = ["[= module_name =].contexts.auth", "[= module_name =].contexts.dummy"]
+[%- else %]
 # Once a second context exists, add an "independence" contract listing every
 # context so they cannot import each other:
 #
 # [[tool.importlinter.contracts]]
 # name = "Bounded contexts are independent"
 # type = "independence"
-# modules = ["{{ module_name }}.contexts.dummy", "{{ module_name }}.contexts.<other>"]
-{%- endif %}
+# modules = ["[= module_name =].contexts.dummy", "[= module_name =].contexts.<other>"]
+[%- endif %]
 
 # --- Domain purity: no framework leakage into domain layers ---
 [[tool.importlinter.contracts]]
 name = "Domain layers and contracts are framework-free"
 type = "forbidden"
 source_modules = [
-    "{{ module_name }}.contexts.shared.domain",
-    "{{ module_name }}.contexts.shared.contracts",
-{%- if auth %}
-    "{{ module_name }}.contexts.auth.domain",
-{%- endif %}
-    "{{ module_name }}.contexts.dummy.domain",
+    "[= module_name =].contexts.shared.domain",
+    "[= module_name =].contexts.shared.contracts",
+[%- if auth %]
+    "[= module_name =].contexts.auth.domain",
+[%- endif %]
+    "[= module_name =].contexts.dummy.domain",
 ]
 forbidden_modules = [
-    "{{ framework }}",
+    "[= framework =]",
     "pydantic",
     "dependency_injector",
-{%- if has_sql %}
+[%- if has_sql %]
     "sqlalchemy",
-{%- endif %}
-{%- if has_mongo %}
+[%- endif %]
+[%- if has_mongo %]
     "pymongo",
-{%- endif %}
+[%- endif %]
 ]
 
 # --- Contracts are plain data and interfaces: they depend on nothing else ---
 [[tool.importlinter.contracts]]
 name = "Contracts import no layer"
 type = "forbidden"
-source_modules = ["{{ module_name }}.contexts.shared.contracts"]
+source_modules = ["[= module_name =].contexts.shared.contracts"]
 forbidden_modules = [
-    "{{ module_name }}.contexts.shared.domain",
-    "{{ module_name }}.contexts.shared.application",
-    "{{ module_name }}.contexts.shared.infrastructure",
-    "{{ module_name }}.core",
-    "{{ module_name }}.presentation",
+    "[= module_name =].contexts.shared.domain",
+    "[= module_name =].contexts.shared.application",
+    "[= module_name =].contexts.shared.infrastructure",
+    "[= module_name =].core",
+    "[= module_name =].presentation",
 ]
 
 # --- Shared kernel direction: contexts depend on shared, never the reverse ---
 [[tool.importlinter.contracts]]
 name = "Shared kernel does not import bounded contexts"
 type = "forbidden"
-source_modules = ["{{ module_name }}.contexts.shared"]
-forbidden_modules = [{{ '"' ~ module_name ~ '.contexts.auth", ' if auth else '' }}"{{ module_name }}.contexts.dummy"]
+source_modules = ["[= module_name =].contexts.shared"]
+forbidden_modules = [[= '"' ~ module_name ~ '.contexts.auth", ' if auth else '' =]"[= module_name =].contexts.dummy"]
 
 # --- The web framework stays in the presentation layer ---
 [[tool.importlinter.contracts]]
 name = "Only presentation imports the web framework"
 type = "forbidden"
-source_modules = ["{{ module_name }}.contexts", "{{ module_name }}.core"]
-forbidden_modules = ["{{ framework }}"]
+source_modules = ["[= module_name =].contexts", "[= module_name =].core"]
+forbidden_modules = ["[= framework =]"]
 
 # --- Presentation must not reach into infrastructure or DB models directly ---
 [[tool.importlinter.contracts]]
 name = "Presentation depends on application, not infrastructure"
 type = "forbidden"
-source_modules = ["{{ module_name }}.presentation"]
+source_modules = ["[= module_name =].presentation"]
 forbidden_modules = [
-    "{{ module_name }}.contexts.dummy.infrastructure",
-{%- if auth %}
-    "{{ module_name }}.contexts.auth.infrastructure",
-{%- endif %}
+    "[= module_name =].contexts.dummy.infrastructure",
+[%- if auth %]
+    "[= module_name =].contexts.auth.infrastructure",
+[%- endif %]
 ]
 allow_indirect_imports = true

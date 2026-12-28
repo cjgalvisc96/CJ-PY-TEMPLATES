@@ -1,41 +1,41 @@
-{#- Containers write files as you. In rootless Podman, root inside the container is you. -#}
-{%- set user = '0:0' if container == 'podman' else '"$(id -u):$(id -g)"' -%}
+[#- Containers write files as you. In rootless Podman, root inside the container is you. -#]
+[%- set user = '0:0' if container == 'podman' else '"$(id -u):$(id -g)"' -%]
 version: "3"
 
 vars:
   PY: "uv run"
   COPIER: "uvx --from 'copier>=9.19,<10' copier"
-  SRC: "src/{{ module_name }}"
-  CONTAINER: "{{ container }}"
-  COMPOSE: "{{ container }} compose"
+  SRC: "src/[= module_name =]"
+  CONTAINER: "[= container =]"
+  COMPOSE: "[= container =] compose"
   # One scanner for dependencies, secrets, the image and its build file.
   # renovate: datasource=docker depName=docker.io/aquasec/trivy
   TRIVY_VERSION: "0.77.0"
-  TRIVY: "{% raw %}{{.CONTAINER}} run --rm -v trivy-cache:/root/.cache -v $PWD:/src:ro -w /src docker.io/aquasec/trivy:{{.TRIVY_VERSION}}{% endraw %}"
+  TRIVY: "{{.CONTAINER}} run --rm -v trivy-cache:/root/.cache -v $PWD:/src:ro -w /src docker.io/aquasec/trivy:{{.TRIVY_VERSION}}"
   TRIVY_FLAGS: "--quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1"
-  HOST_API_PORT: '{% raw %}{{.HOST_API_PORT | default "8000"}}{% endraw %}'
-{%- if observability_engine == 'datadog' %}
+  HOST_API_PORT: '{{.HOST_API_PORT | default "8000"}}'
+[%- if observability_engine == 'datadog' %]
   # DD_SIMULATE=true swaps Datadog for a local fake intake, so no API key is needed.
-  DD_SIMULATE: '{% raw %}{{.DD_SIMULATE | default "false" | lower}}{% endraw %}'
-  OBS_COMPOSE: '{% raw %}{{if eq .DD_SIMULATE "true"}}env DD_API_KEY=simulated {{.COMPOSE}} -f observability/compose.yml -f observability/compose.simulate.yml{{else}}{{.COMPOSE}} -f observability/compose.yml{{end}}{% endraw %}'
-{%- else %}
-  OBS_COMPOSE: '{% raw %}{{.COMPOSE}} -f observability/compose.yml{% endraw %}'
-{%- endif %}
-{%- if migrations == 'atlas' %}
+  DD_SIMULATE: '{{.DD_SIMULATE | default "false" | lower}}'
+  OBS_COMPOSE: '{{if eq .DD_SIMULATE "true"}}env DD_API_KEY=simulated {{.COMPOSE}} -f observability/compose.yml -f observability/compose.simulate.yml{{else}}{{.COMPOSE}} -f observability/compose.yml{{end}}'
+[%- else %]
+  OBS_COMPOSE: '{{.COMPOSE}} -f observability/compose.yml'
+[%- endif %]
+[%- if migrations == 'atlas' %]
   # The Community edition (Apache 2.0).
   # renovate: datasource=docker depName=docker.io/arigaio/atlas
   ATLAS_VERSION: "1.4.8-community"
-  ATLAS_IMAGE: "docker.io/arigaio/atlas:{% raw %}{{.ATLAS_VERSION}}{% endraw %}"
+  ATLAS_IMAGE: "docker.io/arigaio/atlas:{{.ATLAS_VERSION}}"
   # Expanded by the shell from .env when a task runs.
   ATLAS_URL: "postgres://$DB_USER:$DB_PASSWORD@db:5432/$DB_NAME?sslmode=disable"
-{%- endif %}
-{%- if auth %}
+[%- endif %]
+[%- if auth %]
   # Shell: registers a throwaway user, logs in and leaves the header with the token in $auth.
   LOG_IN: |
     user="{\"email\":\"check-$(date +%s)$RANDOM@example.com\",\"password\":\"only-for-this-check\"}"
     curl -fsS -o /dev/null -X POST "$api/auth/register" -H 'content-type: application/json' -d "$user"
     auth="authorization: Bearer $(curl -fsS -X POST "$api/auth/token" -H 'content-type: application/json' -d "$user" | grep -o '"access_token": *"[^"]*"' | cut -d'"' -f4)"
-{%- endif %}
+[%- endif %]
 
 env:
   PYTHONPATH: "src"
@@ -61,56 +61,56 @@ tasks:
       - "[ -f .env ] || cp .env.example .env"
 
   run:
-    desc: Run the API on the host with hot reload (needs the database up — task {{ container }}:up)
+    desc: Run the API on the host with hot reload (needs the database up — task [= container =]:up)
     env:
       API_RELOAD: "1"
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} {{ app_name }}-api"
+      - "{{.PY}} [= app_name =]-api"
 
   # --- Quality gates -----------------------------------------------------------
   check:linter:
     desc: Run ruff (lint + import sort) and verify formatting
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} ruff check {% raw %}{{.SRC}}{% endraw %} tests"
-      - "{% raw %}{{.PY}}{% endraw %} ruff format --check {% raw %}{{.SRC}}{% endraw %} tests"
+      - "{{.PY}} ruff check {{.SRC}} tests"
+      - "{{.PY}} ruff format --check {{.SRC}} tests"
 
   check:types:
     desc: Static type checking with pyright
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} pyright"
+      - "{{.PY}} pyright"
 
   check:deadcode:
     desc: Detect dead code with vulture
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} vulture"
+      - "{{.PY}} vulture"
 
   check:architecture:
     desc: Enforce the layer boundaries (import-linter) and that contexts only talk through contracts
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} lint-imports"
-      - "{% raw %}{{.PY}}{% endraw %} pytest tests/architecture -q -n0 -p no:randomly"
+      - "{{.PY}} lint-imports"
+      - "{{.PY}} pytest tests/architecture -q -n0 -p no:randomly"
 
   check:sast:
     desc: Look for insecure Python code — injection, weak crypto, unsafe calls (bandit)
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} bandit --quiet --recursive {% raw %}{{.SRC}}{% endraw %}"
+      - "{{.PY}} bandit --quiet --recursive {{.SRC}}"
 
   check:security:
     desc: Scan dependencies for known vulnerabilities, and the files for secrets and misconfiguration (trivy)
     cmds:
-      - "{% raw %}{{.TRIVY}}{% endraw %} fs {% raw %}{{.TRIVY_FLAGS}}{% endraw %} --scanners vuln,secret,misconfig --skip-dirs .venv{{ " --skip-dirs '**/.terraform' --skip-dirs '**/.terragrunt-cache'" if infra else '' }} --skip-files .env ."
+      - "{{.TRIVY}} fs {{.TRIVY_FLAGS}} --scanners vuln,secret,misconfig --skip-dirs .venv[= " --skip-dirs '**/.terraform' --skip-dirs '**/.terragrunt-cache'" if infra else '' =] --skip-files .env ."
 
   check:image:
     desc: Build the production image and scan it (trivy)
     cmds:
       - defer: rm -f .image.tar
-      - "{% raw %}{{.CONTAINER}}{% endraw %} build --file {{ container_file }} --target prod --tag local/{{ app_name }}:prod ."
-      - "{% raw %}{{.CONTAINER}}{% endraw %} save --output .image.tar local/{{ app_name }}:prod"
-{%- if migrations == 'atlas' and (infra or gitops) %}
+      - "{{.CONTAINER}} build --file [= container_file =] --target prod --tag local/[= app_name =]:prod ."
+      - "{{.CONTAINER}} save --output .image.tar local/[= app_name =]:prod"
+[%- if migrations == 'atlas' and (infra or gitops) %]
       # Not Atlas itself: its releases carry known vulnerabilities in Go libraries, in code for HTTP, SSH and gRPC.
       # Here it only talks to the database of this application. Remove --skip-files to see them.
-{%- endif %}
-      - "{% raw %}{{.TRIVY}}{% endraw %} image {% raw %}{{.TRIVY_FLAGS}}{% endraw %} --scanners vuln{{ ' --skip-files usr/local/bin/atlas' if migrations == 'atlas' and (infra or gitops) else '' }} --input .image.tar"
+[%- endif %]
+      - "{{.TRIVY}} image {{.TRIVY_FLAGS}} --scanners vuln[= ' --skip-files usr/local/bin/atlas' if migrations == 'atlas' and (infra or gitops) else '' =] --input .image.tar"
 
   check:all:
     desc: Run every gate — lint, types, dead code, insecure code, tests + coverage, architecture
@@ -125,37 +125,37 @@ tasks:
   fix:linter:
     desc: Auto-fix lint issues and format code (ruff)
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} ruff check --fix {% raw %}{{.SRC}}{% endraw %} tests"
-      - "{% raw %}{{.PY}}{% endraw %} ruff format {% raw %}{{.SRC}}{% endraw %} tests"
+      - "{{.PY}} ruff check --fix {{.SRC}} tests"
+      - "{{.PY}} ruff format {{.SRC}} tests"
 
   # --- Tests -------------------------------------------------------------------
-{%- if db_family == 'mongo' %}
+[%- if db_family == 'mongo' %]
   test:db:
-    desc: Start the local {{ db_title }} that the integration tests run against
-    deps: [{{ container }}:_check]
+    desc: Start the local [= db_title =] that the integration tests run against
+    deps: [[= container =]:_check]
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --wait db"
+      - "{{.COMPOSE}} up -d --wait db"
 
-{%- endif %}
+[%- endif %]
   test:unit:
     desc: Run the unit test suite
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} pytest tests/unit"
+      - "{{.PY}} pytest tests/unit"
 
   test:integration:
-    desc: Run the integration suite — repositories and the HTTP API ({{ 'on SQLite' if db_family == 'sql' else 'needs task test:db' }})
+    desc: Run the integration suite — repositories and the HTTP API ([= 'on SQLite' if db_family == 'sql' else 'needs task test:db' =])
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} pytest tests/integration"
+      - "{{.PY}} pytest tests/integration"
 
   test:all:
     desc: Run the entire test suite (unit + integration + architecture)
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} pytest"
+      - "{{.PY}} pytest"
 
   test:coverage:
     desc: Run unit + integration with coverage (threshold enforced in pyproject.toml)
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} pytest tests/unit tests/integration --cov --cov-report=term-missing"
+      - "{{.PY}} pytest tests/unit tests/integration --cov --cov-report=term-missing"
 
   clean:cache:
     desc: Remove the venv and all Python/tooling caches
@@ -163,78 +163,78 @@ tasks:
       - rm -rf .venv .pytest_cache .ruff_cache .import_linter_cache .coverage coverage.xml htmlcov site 2>/dev/null || true
       - find . -type d -name __pycache__ -not -path './.git/*' -prune -exec rm -rf {} + 2>/dev/null || true
 
-  # --- Local stack ({{ container }}) ---------------------------------------------------
-  {{ container }}:_check:
+  # --- Local stack ([= container =]) ---------------------------------------------------
+  [= container =]:_check:
     internal: true
     preconditions:
-      - sh: command -v {% raw %}{{.CONTAINER}}{% endraw %}
-{%- if container == 'podman' %}
+      - sh: command -v {{.CONTAINER}}
+[%- if container == 'podman' %]
         msg: "Podman not found. Install: https://podman.io/docs/installation"
-{%- else %}
+[%- else %]
         msg: "Docker not found. Install: https://docs.docker.com/engine/install/"
-{%- endif %}
+[%- endif %]
     cmds:
       - "[ -f .env ] || cp .env.example .env"
 
-  {{ container }}:up:
-    desc: "Build and start the local stack: {{ db_titles }} and the API (hot reload)"
-    deps: [{{ container }}:_check]
+  [= container =]:up:
+    desc: "Build and start the local stack: [= db_titles =] and the API (hot reload)"
+    deps: [[= container =]:_check]
     cmds:
       # Unless OBSERVABILITY_ENABLE=false the API exports telemetry, so its collector starts
       # before it (the database goes first only to create the network they share).
       - |
         if [ "$(printf '%s' "$OBSERVABILITY_ENABLE" | tr '[:upper:]' '[:lower:]')" = "true" ]; then
-          {% raw %}{{.COMPOSE}}{% endraw %} up -d db
-          {% raw %}{{.OBS_COMPOSE}}{% endraw %} up -d
-{%- if observability_engine == 'datadog' %}
-          echo "Observability is on → {% raw %}{{if eq .DD_SIMULATE "true"}}simulated Datadog on http://localhost:${HOST_FAKEINTAKE_PORT:-8090} (task observability:check){{else}}telemetry goes to Datadog (${DD_SITE:-datadoghq.com}){{end}}{% endraw %}"
-{%- else %}
+          {{.COMPOSE}} up -d db
+          {{.OBS_COMPOSE}} up -d
+[%- if observability_engine == 'datadog' %]
+          echo "Observability is on → {{if eq .DD_SIMULATE "true"}}simulated Datadog on http://localhost:${HOST_FAKEINTAKE_PORT:-8090} (task observability:check){{else}}telemetry goes to Datadog (${DD_SITE:-datadoghq.com}){{end}}"
+[%- else %]
           echo "Observability is on → Grafana http://localhost:${HOST_GRAFANA_PORT:-3000}"
-{%- endif %}
+[%- endif %]
         fi
-      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --build --wait {{ databases | map(attribute='service') | join(' ') }} app"
-      - echo "API is up → http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}  (logs — task {{ container }}:logs)"
+      - "{{.COMPOSE}} up -d --build --wait [= databases | map(attribute='service') | join(' ') =] app"
+      - echo "API is up → http://localhost:{{.HOST_API_PORT}}  (logs — task [= container =]:logs)"
 
-  {{ container }}:down:
+  [= container =]:down:
     desc: Stop and remove the containers, the observability stack included (keeps the volumes)
     cmds:
       # First, because it uses the network that the main stack owns.
-      - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} down 2>/dev/null || true"
-      - "{% raw %}{{.COMPOSE}}{% endraw %} down"
+      - "{{.OBS_COMPOSE}} down 2>/dev/null || true"
+      - "{{.COMPOSE}} down"
 
-  {{ container }}:logs:
+  [= container =]:logs:
     desc: Tail logs from all services
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} logs -f"
+      - "{{.COMPOSE}} logs -f"
 
-  {{ container }}:shell:
+  [= container =]:shell:
     desc: Open a shell in the running app container
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} exec app /bin/bash"
+      - "{{.COMPOSE}} exec app /bin/bash"
 
-  {{ container }}:smoke:
-    desc: Verify the running stack — /health 200 (database ok){{ ", a login" if auth else '' }} and a dummies round-trip
+  [= container =]:smoke:
+    desc: Verify the running stack — /health 200 (database ok)[= ", a login" if auth else '' =] and a dummies round-trip
     cmds:
       - |
         set -e
-        base="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}"
+        base="http://localhost:{{.HOST_API_PORT}}"
         echo "GET /health";  curl -fsS "$base/health"; echo
         api="$base/api/v1"
-{%- if auth %}
+[%- if auth %]
         echo "POST /api/v1/auth/register and /token"
-        {% raw %}{{.LOG_IN}}{% endraw %}
-{%- endif %}
+        {{.LOG_IN}}
+[%- endif %]
         echo "POST /api/v1/dummies"
-        curl -fsS -X POST "$api/dummies"{{ ' -H "$auth"' if auth else '' }} -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
-        echo "GET /api/v1/dummies"; curl -fsS{{ ' -H "$auth"' if auth else '' }} "$api/dummies?limit=1"; echo
+        curl -fsS -X POST "$api/dummies"[= ' -H "$auth"' if auth else '' =] -H 'content-type: application/json' -d '{"name":"smoke"}'; echo
+        echo "GET /api/v1/dummies"; curl -fsS[= ' -H "$auth"' if auth else '' =] "$api/dummies?limit=1"; echo
         echo "Stack is healthy."
 
-  {{ container }}:prune:
+  [= container =]:prune:
     desc: Remove ALL of this project's containers, images, volumes and networks
     cmds:
-      - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} down -v --remove-orphans 2>/dev/null || true"
-      - "{% raw %}{{.COMPOSE}}{% endraw %} down -v --remove-orphans --rmi local"
-{%- if authorization %}
+      - "{{.OBS_COMPOSE}} down -v --remove-orphans 2>/dev/null || true"
+      - "{{.COMPOSE}} down -v --remove-orphans --rmi local"
+[%- if authorization %]
 
   # --- Users -------------------------------------------------------------------
   auth:role:
@@ -242,92 +242,92 @@ tasks:
     requires:
       vars: [EMAIL, ROLE]
     cmds:
-      - '{% raw %}{{.COMPOSE}}{% endraw %} exec app python -m {{ module_name }}.presentation.cli.change_role "{% raw %}{{.EMAIL}}" "{{.ROLE}}{% endraw %}"'
-{%- endif %}
-{%- if migrations == 'alembic' %}
+      - '{{.COMPOSE}} exec app python -m [= module_name =].presentation.cli.change_role "{{.EMAIL}}" "{{.ROLE}}"'
+[%- endif %]
+[%- if migrations == 'alembic' %]
 
   # --- Migrations (Alembic) ----------------------------------------------------
   # Every command runs in the `migrate` container, next to the database.
   alembic:migrate:
     desc: Apply pending migrations to the running database
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate"
+      - "{{.COMPOSE}} run --rm migrate"
 
   alembic:status:
     desc: Show the migration history and where the running database is
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic history --indicate-current"
+      - "{{.COMPOSE}} run --rm migrate alembic history --indicate-current"
 
   alembic:diff:
     desc: Generate a migration from the SQLAlchemy models (NAME=add_something)
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     requires:
       vars: [NAME]
     cmds:
       # Autogenerate compares the models with the database, so it is migrated first.
-      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate"
-      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user {{ user }} migrate alembic revision --autogenerate -m "{% raw %}{{.NAME}}{% endraw %}"'
+      - "{{.COMPOSE}} run --rm migrate"
+      - '{{.COMPOSE}} run --rm --user [= user =] migrate alembic revision --autogenerate -m "{{.NAME}}"'
       - echo "Review the new file under migrations/versions/ before committing."
 
   alembic:new:
     desc: Create a new empty migration to hand-write (NAME=add_something)
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     requires:
       vars: [NAME]
     cmds:
-      - '{% raw %}{{.COMPOSE}}{% endraw %} run --rm --user {{ user }} migrate alembic revision -m "{% raw %}{{.NAME}}{% endraw %}"'
+      - '{{.COMPOSE}} run --rm --user [= user =] migrate alembic revision -m "{{.NAME}}"'
       - echo "Edit the new file under migrations/versions/, then run — task alembic:migrate"
 
   alembic:check:
     desc: Fail when the models have changes that no migration covers (needs the database of .env)
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} alembic upgrade head"
-      - "{% raw %}{{.PY}}{% endraw %} alembic check"
+      - "{{.PY}} alembic upgrade head"
+      - "{{.PY}} alembic check"
 
   alembic:downgrade:
     desc: Undo the last applied migration
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
-      - "{% raw %}{{.COMPOSE}}{% endraw %} run --rm migrate alembic downgrade -1"
-{%- elif migrations == 'atlas' %}
+      - "{{.COMPOSE}} run --rm migrate alembic downgrade -1"
+[%- elif migrations == 'atlas' %]
 
   # --- Migrations (Atlas) ------------------------------------------------------
   atlas:migrate:
     desc: Apply pending migrations to the running database
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
       - |
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network {{ app_name }}-net -v "$PWD/migrations:/work:ro" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
-          migrate apply --url "{% raw %}{{.ATLAS_URL}}{% endraw %}" --dir file://versions
+        {{.CONTAINER}} run --rm --network [= app_name =]-net -v "$PWD/migrations:/work:ro" -w /work {{.ATLAS_IMAGE}} \
+          migrate apply --url "{{.ATLAS_URL}}" --dir file://versions
 
   atlas:status:
     desc: Show applied and pending migrations for the running database
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
       - |
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network {{ app_name }}-net -v "$PWD/migrations:/work:ro" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
-          migrate status --url "{% raw %}{{.ATLAS_URL}}{% endraw %}" --dir file://versions
+        {{.CONTAINER}} run --rm --network [= app_name =]-net -v "$PWD/migrations:/work:ro" -w /work {{.ATLAS_IMAGE}} \
+          migrate status --url "{{.ATLAS_URL}}" --dir file://versions
 
   atlas:diff:
     desc: Generate a migration from the SQLAlchemy models (NAME=add_something)
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     requires:
       vars: [NAME]
     cmds:
       # 1. The desired schema: the DDL of every model (atlas-provider-sqlalchemy).
-      - "{% raw %}{{.PY}}{% endraw %} python migrations/schema.py > migrations/schema.sql"
+      - "{{.PY}} python migrations/schema.py > migrations/schema.sql"
       # 2. Atlas diffs it against the migrations, using a throwaway database to compute the change.
       - |
-        dev={{ app_name }}-atlas-dev
-        {% raw %}{{.CONTAINER}}{% endraw %} run -d --rm --name $dev -e POSTGRES_PASSWORD=dev docker.io/library/postgres:17-alpine > /dev/null
-        trap '{% raw %}{{.CONTAINER}}{% endraw %} rm -f $dev > /dev/null' EXIT
+        dev=[= app_name =]-atlas-dev
+        {{.CONTAINER}} run -d --rm --name $dev -e POSTGRES_PASSWORD=dev docker.io/library/postgres:17-alpine > /dev/null
+        trap '{{.CONTAINER}} rm -f $dev > /dev/null' EXIT
         # Over TCP: the socket also answers while the image initialises, just before it restarts.
-        until {% raw %}{{.CONTAINER}}{% endraw %} exec $dev pg_isready -q -h localhost -U postgres; do sleep 1; done
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --network container:$dev --user {{ user }} \
-          -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
-          migrate diff {% raw %}{{.NAME}}{% endraw %} --dir file://versions --to file://schema.sql \
+        until {{.CONTAINER}} exec $dev pg_isready -q -h localhost -U postgres; do sleep 1; done
+        {{.CONTAINER}} run --rm --network container:$dev --user [= user =] \
+          -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+          migrate diff {{.NAME}} --dir file://versions --to file://schema.sql \
           --dev-url "postgres://postgres:dev@localhost:5432/postgres?sslmode=disable"
       - echo "Review the new file under migrations/versions/ before committing."
 
@@ -344,168 +344,168 @@ tasks:
 
   atlas:new:
     desc: Create a new empty versioned migration to hand-edit (NAME=add_something)
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     requires:
       vars: [NAME]
     cmds:
       - |
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user {{ user }} -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
-          migrate new {% raw %}{{.NAME}}{% endraw %} --dir file://versions
+        {{.CONTAINER}} run --rm --user [= user =] -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
+          migrate new {{.NAME}} --dir file://versions
       - echo "Edit the new file under migrations/versions/, then run — task atlas:hash"
 
   atlas:hash:
     desc: Recompute migrations/versions/atlas.sum after editing migration files
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
       - |
-        {% raw %}{{.CONTAINER}}{% endraw %} run --rm --user {{ user }} -v "$PWD/migrations:/work" -w /work {% raw %}{{.ATLAS_IMAGE}}{% endraw %} \
+        {{.CONTAINER}} run --rm --user [= user =] -v "$PWD/migrations:/work" -w /work {{.ATLAS_IMAGE}} \
           migrate hash --dir file://versions
-{%- endif %}
+[%- endif %]
 
-{%- if infra %}
-  # --- Infrastructure ({{ 'Terragrunt and Terraform' if infra_engine == 'terragrunt' else 'OpenTofu' }}) -------------------------------------
+[%- if infra %]
+  # --- Infrastructure ([= 'Terragrunt and Terraform' if infra_engine == 'terragrunt' else 'OpenTofu' =]) -------------------------------------
   infra:check:
     desc: Check the infrastructure code — formatting, validity and insecure settings (no AWS account needed)
     cmds:
       - task: infra:validate
-      - "{% raw %}{{.TRIVY}}{% endraw %} config --quiet --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform' --skip-dirs '**/.terragrunt-cache' infra"
+      - "{{.TRIVY}} config --quiet --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform' --skip-dirs '**/.terragrunt-cache' infra"
 
   infra:validate:
     desc: Check the formatting and validity of the infrastructure code (needs no container engine)
     cmds:
-      - "{{ 'terraform' if infra_engine == 'terragrunt' else 'tofu' }} fmt -check -recursive infra"
-{%- if infra_engine == 'terragrunt' %}
+      - "[= 'terraform' if infra_engine == 'terragrunt' else 'tofu' =] fmt -check -recursive infra"
+[%- if infra_engine == 'terragrunt' %]
       - "terragrunt hcl fmt --check --working-dir infra"
-{%- endif %}
+[%- endif %]
       - for: [stack, account]
         cmd: |
-          cd infra/{% raw %}{{.ITEM}}{% endraw %}
+          cd infra/{{.ITEM}}
           export TF_DATA_DIR=.terraform/check
-          {{ 'terraform' if infra_engine == 'terragrunt' else 'tofu' }} init -backend=false -input=false > /dev/null
-          {{ 'terraform' if infra_engine == 'terragrunt' else 'tofu' }} validate
+          [= 'terraform' if infra_engine == 'terragrunt' else 'tofu' =] init -backend=false -input=false > /dev/null
+          [= 'terraform' if infra_engine == 'terragrunt' else 'tofu' =] validate
 
   infra:plan:
-    desc: Show what would change in an environment (ENV=dev{{ '' if gitops else ' IMAGE=<image>' }})
+    desc: Show what would change in an environment (ENV=dev[= '' if gitops else ' IMAGE=<image>' =])
     requires:
       vars: [ENV]
-{%- if not gitops %}
+[%- if not gitops %]
     env:
-      TF_VAR_image: '{% raw %}{{.IMAGE | default "not-chosen-yet"}}{% endraw %}'
-{%- endif %}
+      TF_VAR_image: '{{.IMAGE | default "not-chosen-yet"}}'
+[%- endif %]
     cmds:
-      - "infra/run.sh {% raw %}{{.ENV}} plan {{.CLI_ARGS}}{% endraw %}"
+      - "infra/run.sh {{.ENV}} plan {{.CLI_ARGS}}"
 
   infra:apply:
-    desc: Create or update an environment (ENV=dev{{ '' if gitops else ' IMAGE=<image>' }}, or ENV=account once per AWS account)
+    desc: Create or update an environment (ENV=dev[= '' if gitops else ' IMAGE=<image>' =], or ENV=account once per AWS account)
     requires:
       vars: [ENV]
-{%- if not gitops %}
+[%- if not gitops %]
     env:
-      TF_VAR_image: "{% raw %}{{.IMAGE}}{% endraw %}"
-{%- endif %}
+      TF_VAR_image: "{{.IMAGE}}"
+[%- endif %]
     preconditions:
-{%- if not gitops %}
-      - sh: '[ "{% raw %}{{.ENV}}{% endraw %}" = account ] || [ -n "{% raw %}{{.IMAGE}}{% endraw %}" ]'
+[%- if not gitops %]
+      - sh: '[ "{{.ENV}}" = account ] || [ -n "{{.IMAGE}}" ]'
         msg: "Say which image to deploy: IMAGE=<image>"
-{%- else %}
-      - sh: command -v {{ 'terragrunt' if infra_engine == 'terragrunt' else 'tofu' }}
+[%- else %]
+      - sh: command -v [= 'terragrunt' if infra_engine == 'terragrunt' else 'tofu' =]
         msg: "Install the tools first: mise install"
-{%- endif %}
+[%- endif %]
     cmds:
-      - "infra/run.sh {% raw %}{{.ENV}} apply {{.CLI_ARGS}}{% endraw %}"
+      - "infra/run.sh {{.ENV}} apply {{.CLI_ARGS}}"
 
   infra:destroy:
     desc: Delete an environment and its data (ENV=dev); prod refuses until protect_data = false is applied
     requires:
       vars: [ENV]
-{%- if not gitops %}
+[%- if not gitops %]
     env:
       TF_VAR_image: "not-needed"
-{%- endif %}
+[%- endif %]
     cmds:
-      - "infra/run.sh {% raw %}{{.ENV}} destroy {{.CLI_ARGS}}{% endraw %}"
+      - "infra/run.sh {{.ENV}} destroy {{.CLI_ARGS}}"
 
   infra:cost:
     desc: Estimate what an environment costs per month and check it against its budget (ENV=dev); needs no account
     requires:
       vars: [ENV]
-{%- if not gitops %}
+[%- if not gitops %]
     env:
       TF_VAR_image: "not-chosen-yet"
-{%- endif %}
+[%- endif %]
     cmds:
-      - infra/estimate.sh "{% raw %}{{.ENV}}{% endraw %}"
+      - infra/estimate.sh "{{.ENV}}"
 
   infra:_floci:
     internal: true
-    deps: [{{ container }}:_check]
+    deps: [[= container =]:_check]
     cmds:
       # The network they share belongs to the local stack.
-      - "{% raw %}{{.COMPOSE}}{% endraw %} up --no-start db"
-      - "{% raw %}{{.COMPOSE}}{% endraw %} -f infra/local/compose.yml up -d --wait"
+      - "{{.COMPOSE}} up --no-start db"
+      - "{{.COMPOSE}} -f infra/local/compose.yml up -d --wait"
 
   infra:up:
     desc: Run the whole AWS stack on this machine, on floci (no AWS account needed)
     deps: [infra:_floci]
     env:
-{%- if not gitops %}
-      TF_VAR_image: "local/{{ app_name }}:prod"
-{%- endif %}
-{%- set outside = databases | selectattr('engine', 'in', ['clickhouse', 'oracle', 'sqlserver']) | list %}
-{%- if outside %}
-      TF_VAR_external_passwords: '{{ '{' }}{% for d in outside %}{{ ', ' if not loop.first else '' }}"{{ d.env }}": "{{ d.password }}"{% endfor %}{{ '}' }}'
-{%- endif %}
+[%- if not gitops %]
+      TF_VAR_image: "local/[= app_name =]:prod"
+[%- endif %]
+[%- set outside = databases | selectattr('engine', 'in', ['clickhouse', 'oracle', 'sqlserver']) | list %]
+[%- if outside %]
+      TF_VAR_external_passwords: '[= '{' =][% for d in outside %][= ', ' if not loop.first else '' =]"[= d.env =]": "[= d.password =]"[% endfor %][= '}' =]'
+[%- endif %]
     cmds:
-{%- if outside %}
-      - "{% raw %}{{.COMPOSE}}{% endraw %} up -d --wait {{ outside | map(attribute='service') | join(' ') }}"
-{%- endif %}
-{%- if not gitops %}
-      - "{% raw %}{{.CONTAINER}}{% endraw %} build --file {{ container_file }} --target prod --tag local/{{ app_name }}:prod ."
-{%- endif %}
+[%- if outside %]
+      - "{{.COMPOSE}} up -d --wait [= outside | map(attribute='service') | join(' ') =]"
+[%- endif %]
+[%- if not gitops %]
+      - "{{.CONTAINER}} build --file [= container_file =] --target prod --tag local/[= app_name =]:prod ."
+[%- endif %]
       - infra/run.sh local apply -auto-approve
-{%- if not gitops %}
+[%- if not gitops %]
       - |
         host=$(infra/run.sh local output -raw url 2>/dev/null | sed 's|.*://||')
         curl -fsS --retry 10 --retry-all-errors --retry-delay 2 -H "Host: $host" "http://localhost:${HOST_ALB_PORT:-8080}/health"; echo
         echo "The API is up behind the load balancer → curl -H 'Host: $host' http://localhost:${HOST_ALB_PORT:-8080}/health"
-{%- endif %}
+[%- endif %]
 
   infra:down:
     desc: Delete the local AWS stack and floci with everything in it
     env:
-{%- if not gitops %}
+[%- if not gitops %]
       TF_VAR_image: "not-needed"
-{%- endif %}
+[%- endif %]
     cmds:
       - infra/run.sh local destroy -auto-approve
-      - "{% raw %}{{.COMPOSE}}{% endraw %} -f infra/local/compose.yml down -v"
-{%- if gitops %}
-      - "{% raw %}{{.CONTAINER}}{% endraw %} rm --force --volumes floci-aws-{{ app_name }}-registry > /dev/null 2>&1 || true"
-{%- endif %}
+      - "{{.COMPOSE}} -f infra/local/compose.yml down -v"
+[%- if gitops %]
+      - "{{.CONTAINER}} rm --force --volumes floci-aws-[= app_name =]-registry > /dev/null 2>&1 || true"
+[%- endif %]
       # What infra:up made the local stack create; both stay if that stack is running.
-      - "{% raw %}{{.COMPOSE}}{% endraw %} rm --force db"
-      - "{% raw %}{{.CONTAINER}}{% endraw %} network rm {{ app_name }}-net > /dev/null 2>&1 || true"
-{%- if outside %}
-      - "{% raw %}{{.COMPOSE}}{% endraw %} down"
-{%- endif %}
+      - "{{.COMPOSE}} rm --force db"
+      - "{{.CONTAINER}} network rm [= app_name =]-net > /dev/null 2>&1 || true"
+[%- if outside %]
+      - "{{.COMPOSE}} down"
+[%- endif %]
 
-{% endif %}
-{%- if gitops %}
+[% endif %]
+[%- if gitops %]
   # --- GitOps (Argo CD) --------------------------------------------------------
   gitops:check:
     desc: Render every environment and check the manifests — valid Kubernetes, no insecure settings
     cmds:
       - task: gitops:validate
-      - "{% raw %}{{.TRIVY}}{% endraw %} config --quiet --severity HIGH,CRITICAL --exit-code 1 gitops"
+      - "{{.TRIVY}} config --quiet --severity HIGH,CRITICAL --exit-code 1 gitops"
 
   gitops:validate:
     desc: Render every environment and check that it is valid Kubernetes (needs no container engine)
     cmds:
       - for: [local, dev, prod]
         cmd: |
-          echo "{% raw %}{{.ITEM}}{% endraw %}"
-          kustomize build gitops/overlays/{% raw %}{{.ITEM}}{% endraw %} > /dev/null
-          kustomize build gitops/overlays/{% raw %}{{.ITEM}}{% endraw %} | kubeconform -strict -summary -ignore-missing-schemas
+          echo "{{.ITEM}}"
+          kustomize build gitops/overlays/{{.ITEM}} > /dev/null
+          kustomize build gitops/overlays/{{.ITEM}} | kubeconform -strict -summary -ignore-missing-schemas
 
   gitops:release:
     desc: Record in the repository which image an environment runs (ENV=dev IMAGE=<image>); Argo CD does the rest
@@ -518,71 +518,71 @@ tasks:
         for attempt in 1 2 3; do
           git fetch --quiet origin main
           git checkout --quiet --detach origin/main
-          (cd "gitops/overlays/{% raw %}{{.ENV}}{% endraw %}" && kustomize edit set image "{{ app_name }}={% raw %}{{.IMAGE}}{% endraw %}")
-          if git diff --quiet; then echo "{% raw %}{{.ENV}} already runs {{.IMAGE}}{% endraw %}"; exit 0; fi
-          git commit --quiet --all --message "deploy({% raw %}{{.ENV}}{% endraw %}): {% raw %}{{.IMAGE}}{% endraw %} [skip ci]"
-          if git push --quiet origin HEAD:main; then echo "{% raw %}{{.ENV}} will run {{.IMAGE}}{% endraw %}"; exit 0; fi
+          (cd "gitops/overlays/{{.ENV}}" && kustomize edit set image "[= app_name =]={{.IMAGE}}")
+          if git diff --quiet; then echo "{{.ENV}} already runs {{.IMAGE}}"; exit 0; fi
+          git commit --quiet --all --message "deploy({{.ENV}}): {{.IMAGE}} [skip ci]"
+          if git push --quiet origin HEAD:main; then echo "{{.ENV}} will run {{.IMAGE}}"; exit 0; fi
         done
         exit 1
 
   gitops:up:
-{%- if infra %}
+[%- if infra %]
     desc: Deploy to the local EKS cluster on floci, with the passwords and databases that infra:up created
     deps: [infra:up]
-{%- else %}
+[%- else %]
     desc: Deploy to a local Kubernetes cluster (kind), with the databases of the local stack
-{%- endif %}
+[%- endif %]
     cmds:
-      - "{% raw %}{{.CONTAINER}}{% endraw %} build --file {{ container_file }} --target prod --tag local/{{ app_name }}:prod ."
+      - "{{.CONTAINER}} build --file [= container_file =] --target prod --tag local/[= app_name =]:prod ."
       - bash gitops/local.sh up
 
   gitops:down:
-    desc: Delete the local cluster{{ ' and the rest of the local AWS stack' if infra else '' }}
+    desc: Delete the local cluster[= ' and the rest of the local AWS stack' if infra else '' =]
     cmds:
-{%- if infra %}
+[%- if infra %]
       - task: infra:down
-{%- else %}
+[%- else %]
       - bash gitops/local.sh down
-{%- endif %}
+[%- endif %]
 
   gitops:bootstrap:
     desc: Install Argo CD in the cluster of an environment and hand it this repository (ENV=dev); once per cluster
     requires:
       vars: [ENV]
     cmds:
-{%- if infra %}
-      - aws eks update-kubeconfig --name "{{ app_name }}-{% raw %}{{.ENV}}{% endraw %}"
-{%- else %}
+[%- if infra %]
+      - aws eks update-kubeconfig --name "[= app_name =]-{{.ENV}}"
+[%- else %]
       - 'echo "Cluster: $(kubectl config current-context)"'
-{%- endif %}
+[%- endif %]
       - kubectl apply --server-side --force-conflicts -k gitops/argocd
       - kubectl -n argocd rollout status deployment/argocd-repo-server deployment/argocd-server --timeout 5m
-      - kubectl apply -f gitops/argocd/apps/project.yaml{{ ' -f gitops/argocd/apps/external-secrets.yaml' if infra else '' }} -f "gitops/argocd/apps/{% raw %}{{.ENV}}{% endraw %}.yaml"
-      - 'echo "Argo CD follows gitops/overlays/{% raw %}{{.ENV}}{% endraw %}. Watch it — kubectl -n argocd get applications"'
+      - kubectl apply -f gitops/argocd/apps/project.yaml[= ' -f gitops/argocd/apps/external-secrets.yaml' if infra else '' =] -f "gitops/argocd/apps/{{.ENV}}.yaml"
+      - 'echo "Argo CD follows gitops/overlays/{{.ENV}}. Watch it — kubectl -n argocd get applications"'
 
-{% endif %}
+[% endif %]
   # --- Observability -----------------------------------------------------------
   observability:up:
-{%- if observability_engine == 'datadog' %}
+[%- if observability_engine == 'datadog' %]
     desc: Start the OpenTelemetry Collector that forwards telemetry to Datadog (needs DD_API_KEY)
-{%- else %}
-    desc: Start the OpenTelemetry Collector, Tempo, {{ 'Loki, ' if observability == 'complete' else '' }}Prometheus and Grafana (http://localhost:3000)
-{%- endif %}
-    deps: [{{ container }}:_check]
+[%- else %]
+    desc: Start the OpenTelemetry Collector, Tempo, [= 'Loki, ' if observability == 'complete' else '' =]Prometheus and Grafana (http://localhost:3000)
+[%- endif %]
+    deps: [[= container =]:_check]
     cmds:
-      - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} up -d"
-{%- if observability_engine == 'datadog' %}
-      - echo "Collector is up → {% raw %}{{if eq .DD_SIMULATE "true"}}simulated Datadog on http://localhost:${HOST_FAKEINTAKE_PORT:-8090}{{else}}Datadog ${DD_SITE:-datadoghq.com}{{end}}{% endraw %}  (with OBSERVABILITY_ENABLE=true, task {{ container }}:up starts it too)"
-{%- else %}
-      - echo "Grafana → http://localhost:${HOST_GRAFANA_PORT:-3000}  (with OBSERVABILITY_ENABLE=true, task {{ container }}:up starts this stack too)"
-{%- endif %}
+      - "{{.OBS_COMPOSE}} up -d"
+[%- if observability_engine == 'datadog' %]
+      - echo "Collector is up → {{if eq .DD_SIMULATE "true"}}simulated Datadog on http://localhost:${HOST_FAKEINTAKE_PORT:-8090}{{else}}Datadog ${DD_SITE:-datadoghq.com}{{end}}  (with OBSERVABILITY_ENABLE=true, task [= container =]:up starts it too)"
+[%- else %]
+      - echo "Grafana → http://localhost:${HOST_GRAFANA_PORT:-3000}  (with OBSERVABILITY_ENABLE=true, task [= container =]:up starts this stack too)"
+[%- endif %]
 
   observability:down:
     desc: Stop and remove the observability stack
     cmds:
-      - "{% raw %}{{.OBS_COMPOSE}}{% endraw %} down -v"
+      - "{{.OBS_COMPOSE}} down -v"
 
-{%- if observability_engine == 'datadog' %}
+[%- if observability_engine == 'datadog' %]
 
   observability:check:
     desc: Send a request round-trip and show what the simulated Datadog received (needs DD_SIMULATE=true)
@@ -590,24 +590,24 @@ tasks:
       - |
         intake="http://localhost:${HOST_FAKEINTAKE_PORT:-8090}/fakeintake"
         curl -fs "$intake/routestats" > /dev/null || {
-          echo "The simulated Datadog is not running. In .env keep OBSERVABILITY_ENABLE=true and DD_SIMULATE=true, then run — task {{ container }}:up"
+          echo "The simulated Datadog is not running. In .env keep OBSERVABILITY_ENABLE=true and DD_SIMULATE=true, then run — task [= container =]:up"
           exit 1
         }
         # Create, read and update a dummy: that produces traces, metrics and log lines.
-        api="http://localhost:{% raw %}{{.HOST_API_PORT}}{% endraw %}/api/v1"
+        api="http://localhost:{{.HOST_API_PORT}}/api/v1"
         base="$api/dummies"
-{%- if auth %}
-        {% raw %}{{.LOG_IN}}{% endraw %}
-{%- endif %}
-        id=$(curl -fsS -X POST "$base"{{ ' -H "$auth"' if auth else '' }} -H 'content-type: application/json' -d '{"name":"observability-check"}' | grep -o '"id": *"[^"]*"' | cut -d'"' -f4)
+[%- if auth %]
+        {{.LOG_IN}}
+[%- endif %]
+        id=$(curl -fsS -X POST "$base"[= ' -H "$auth"' if auth else '' =] -H 'content-type: application/json' -d '{"name":"observability-check"}' | grep -o '"id": *"[^"]*"' | cut -d'"' -f4)
         [ -n "$id" ] || {
-          echo "The API is not answering on $base — task {{ container }}:up"
+          echo "The API is not answering on $base — task [= container =]:up"
           exit 1
         }
-        curl -fsS -o /dev/null{{ ' -H "$auth"' if auth else '' }} "$base/$id"
-        curl -fsS -o /dev/null -X PATCH{{ ' -H "$auth"' if auth else '' }} "$base/$id" -H 'content-type: application/json' -d '{"description":"checked"}'
+        curl -fsS -o /dev/null[= ' -H "$auth"' if auth else '' =] "$base/$id"
+        curl -fsS -o /dev/null -X PATCH[= ' -H "$auth"' if auth else '' =] "$base/$id" -H 'content-type: application/json' -d '{"description":"checked"}'
         echo "Sent a create / read / update round-trip; waiting for it to arrive (up to 90 s)…"
-        signals="Traces:/api/v0.2/traces Metrics:/api/v2/series{{ ' Logs:/api/v2/logs' if observability == 'complete' else '' }}"
+        signals="Traces:/api/v0.2/traces Metrics:/api/v2/series[= ' Logs:/api/v2/logs' if observability == 'complete' else '' =]"
         for attempt in $(seq 1 18); do
           stats=$(curl -fs "$intake/routestats"); report=""; missing=0
           for pair in $signals; do
@@ -624,17 +624,17 @@ tasks:
         done
         printf '%b\n' "${report#\\n}"
         if [ "$missing" = 1 ]; then
-          echo "Not everything arrived. Check the collector — {{ container }} logs {{ app_name }}-otel-collector"
+          echo "Not everything arrived. Check the collector — [= container =] logs [= app_name =]-otel-collector"
           exit 1
         fi
         echo "Everything Datadog needs is arriving. Payloads — $intake/payloads?endpoint=<route>"
-{%- endif %}
+[%- endif %]
 
   # --- Template ----------------------------------------------------------------
   template:check:
     desc: Tell whether a newer version of the template this project came from exists
     cmds:
-      - "{% raw %}{{.COPIER}}{% endraw %} check-update"
+      - "{{.COPIER}} check-update"
 
   template:update:
     desc: Bring the project up to the latest template version, keeping local changes (VERSION=v1.2.0 for one)
@@ -642,7 +642,7 @@ tasks:
       - sh: test -z "$(git status --porcelain)"
         msg: "Commit or stash your changes first, so the update can be reviewed on its own."
     cmds:
-      - "{% raw %}{{.COPIER}} update --trust --defaults{{if .VERSION}} --vcs-ref {{.VERSION}}{{end}}{% endraw %}"
+      - "{{.COPIER}} update --trust --defaults{{if .VERSION}} --vcs-ref {{.VERSION}}{{end}}"
       - uv lock
       - echo "Review with git diff, resolve any conflict markers, run — task check:all — and commit."
 
@@ -650,9 +650,9 @@ tasks:
   docs:serve:
     desc: Serve the documentation site on http://127.0.0.1:8001
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} --group docs mkdocs serve -a 127.0.0.1:8001"
+      - "{{.PY}} --group docs mkdocs serve -a 127.0.0.1:8001"
 
   docs:build:
     desc: Build the documentation site into ./site (fails on broken links)
     cmds:
-      - "{% raw %}{{.PY}}{% endraw %} --group docs mkdocs build --strict"
+      - "{{.PY}} --group docs mkdocs build --strict"
