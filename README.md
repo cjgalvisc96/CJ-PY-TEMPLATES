@@ -190,6 +190,9 @@ task test:update                   # update an existing project
 
 CI runs them on every push to `main` and every pull request.
 
+This repository owns the files listed in `shared-files.txt`; CJ-RUST-TEMPLATES and CJ-GO-TEMPLATES hold copies. After
+changing one, push it and run `task sync:shared REF=<branch>` in those two.
+
 ## License
 
 [MIT](LICENSE)
