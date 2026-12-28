@@ -3,9 +3,9 @@ import logging
 import pytest
 from pydantic import ValidationError
 
-from {{ module_name }}.core.config import Settings, get_settings
-from {{ module_name }}.core.container import build_container
-from {{ module_name }}.core.logging import configure_logging
+from [= module_name =].core.config import Settings, get_settings
+from [= module_name =].core.container import build_container
+from [= module_name =].core.logging import configure_logging
 
 
 def test_configure_logging_sets_level_and_emits_json(capsys):
@@ -32,11 +32,11 @@ def test_settings_derive_dsn_and_cors_origins():
         db_name="d",
         cors_allow_origins="http://a, http://b",
     )
-{%- if db == 'postgres' %}
+[%- if db == 'postgres' %]
     assert settings.database_dsn == "postgresql+asyncpg://u:p%40ss@h:1/d"
-{%- elif db == 'mongo' %}
+[%- elif db == 'mongo' %]
     assert settings.database_dsn == "mongodb://u:p%40ss@h:1/?authSource=admin"
-{%- endif %}
+[%- endif %]
     assert settings.cors_origin_list == ["http://a", "http://b"]
     assert settings.as_provider_dict()["database_dsn"] == settings.database_dsn
 
@@ -50,9 +50,9 @@ def test_get_settings_is_cached_and_feeds_the_container():
 
 SECRETS = {
     "db_password": "s3cret",
-{%- if auth %}
+[%- if auth %]
     "jwt_secret": "s" * 32,
-{%- endif %}
+[%- endif %]
 }
 
 

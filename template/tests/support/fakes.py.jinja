@@ -5,11 +5,11 @@ Unit tests for the application layer use these — no DB, no web framework.
 
 from typing import TYPE_CHECKING
 
-from {{ module_name }}.contexts.dummy.domain.repositories import DummyRepository
+from [= module_name =].contexts.dummy.domain.repositories import DummyRepository
 
 if TYPE_CHECKING:
-    from {{ module_name }}.contexts.dummy.domain.entities import Dummy, DummyId
-    from {{ module_name }}.contexts.shared.domain.events import DomainEvent
+    from [= module_name =].contexts.dummy.domain.entities import Dummy, DummyId
+    from [= module_name =].contexts.shared.domain.events import DomainEvent
 
 
 class FakeEventPublisher:

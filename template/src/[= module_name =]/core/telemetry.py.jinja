@@ -1,0 +1,93 @@
+[%- set complete = observability == 'complete' -%]
+[%- if complete %]
+"""OpenTelemetry: traces, metrics and logs over OTLP — on unless OBSERVABILITY_ENABLE=false."""
+[%- else %]
+"""OpenTelemetry: traces and metrics exported over OTLP — on unless OBSERVABILITY_ENABLE=false."""
+[%- endif %]
+
+[% if complete -%]
+import logging
+[% endif -%]
+[% if framework == 'litestar' -%]
+import os
+[% endif -%]
+from typing import TYPE_CHECKING
+
+from opentelemetry import metrics, trace
+[%- if complete %]
+from opentelemetry.exporter.otlp.proto.grpc.log_exporter import OTLPLogExporter
+[%- endif %]
+from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+[%- if complete %]
+[%- if db_family == 'sql' %]
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+[%- elif db_family == 'mongo' %]
+from opentelemetry.instrumentation.pymongo import PymongoInstrumentor
+[%- endif %]
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
+from opentelemetry.logs import set_logger_provider
+[%- if db_family == 'sql' %]
+from opentelemetry.metrics import Observation
+[%- endif %]
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+[%- endif %]
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+if TYPE_CHECKING:
+[%- if complete and db_family == 'sql' %]
+    from sqlalchemy.ext.asyncio import AsyncEngine
+[% endif %]
+    from [= module_name =].core.config import Settings
+
+
+def configure_telemetry(settings: Settings[= ', engine: AsyncEngine' if complete and db_family == 'sql' =]) -> bool:
+    """Install the global telemetry providers; return whether telemetry is on."""
+    if not settings.observability_enable:
+        return False
+[%- if framework == 'litestar' %]
+    # HTTP spans and metrics in the stable semantic conventions, which the dashboards query.
+    os.environ.setdefault("OTEL_SEMCONV_STABILITY_OPT_IN", "http")
+[%- endif %]
+    endpoint = settings.otel_exporter_otlp_endpoint
+    resource = Resource.create(
+        {"service.name": settings.app_name, "deployment.environment": settings.owner}
+    )
+
+    tracer_provider = TracerProvider(resource=resource)
+    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+    trace.set_tracer_provider(tracer_provider)
+
+    reader = PeriodicExportingMetricReader(OTLPMetricExporter(endpoint=endpoint))
+    metrics.set_meter_provider(MeterProvider(resource=resource, metric_readers=[reader]))
+[%- if complete %]
+
+    # Logs: what the app logs at INFO and above is also exported, tagged with its trace.
+    logger_provider = LoggerProvider(resource=resource)
+    logger_provider.add_log_record_processor(
+        BatchLogRecordProcessor(OTLPLogExporter(endpoint=endpoint))
+    )
+    set_logger_provider(logger_provider)
+    handler = LoggingHandler(level=logging.INFO, logger_provider=logger_provider)
+    handler.addFilter(lambda record: not record.name.startswith("opentelemetry"))  # not its own
+    logging.getLogger().addHandler(handler)
+
+    # Database: one client span per [= 'statement' if db_family == 'sql' else 'operation' =], inside the request's trace.
+[%- if db_family == 'sql' %]
+    SQLAlchemyInstrumentor().instrument(engine=engine.sync_engine)
+    # The instrumentation reports used and idle connections; this adds the pool's limit.
+    limit = settings.db_pool_size + settings.db_pool_max_overflow
+    metrics.get_meter(__name__).create_observable_gauge(
+        "db.client.connections.max", callbacks=[lambda _: [Observation(limit)]]
+    )
+[%- elif db_family == 'mongo' %]
+    PymongoInstrumentor().instrument()
+[%- endif %]
+[%- endif %]
+    return True
+

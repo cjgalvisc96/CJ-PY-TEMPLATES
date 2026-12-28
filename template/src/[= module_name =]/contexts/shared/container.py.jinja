@@ -1,0 +1,25 @@
+"""Wires the shared kernel."""
+
+from dependency_injector import containers, providers
+
+from [= module_name =].contexts.shared.infrastructure.database import Database, UnitOfWork
+from [= module_name =].contexts.shared.infrastructure.event_bus import InMemoryEventPublisher
+
+
+class SharedContainer(containers.DeclarativeContainer):
+    config = providers.Configuration()
+
+    database = providers.Singleton(
+        Database,
+[%- if db_family == 'sql' %]
+        dsn=config.database_dsn,
+        echo=config.db_echo,
+        pool_size=config.db_pool_size,
+        max_overflow=config.db_pool_max_overflow,
+[%- elif db_family == 'mongo' %]
+        dsn=config.database_dsn,
+        name=config.db_name,
+[%- endif %]
+    )
+    unit_of_work = providers.Factory(UnitOfWork, database=database)
+    event_publisher = providers.Singleton(InMemoryEventPublisher)

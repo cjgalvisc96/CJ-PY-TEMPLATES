@@ -1,9 +1,0 @@
-"""Request-scoped access to the application's composition root."""
-
-from litestar import Request
-
-from {{ module_name }}.core.container import ApplicationContainer
-
-
-def get_container(request: Request) -> ApplicationContainer:
-    return request.app.state.container

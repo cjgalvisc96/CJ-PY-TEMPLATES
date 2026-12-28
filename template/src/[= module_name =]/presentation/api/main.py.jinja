@@ -1,0 +1,63 @@
+[%- set complete = observability == 'complete' -%]
+[%- set engine = ', container.shared.database().engine' if complete and db_family == 'sql' else '' -%]
+"""ASGI entrypoint for the HTTP API."""
+
+import os
+[% if framework == 'litestar' %]
+from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
+[% endif %]
+from [= module_name =].core.config import get_settings
+[%- if engine %]
+from [= module_name =].core.container import build_container
+[%- endif %]
+from [= module_name =].core.logging import configure_logging
+from [= module_name =].core.telemetry import configure_telemetry
+from [= module_name =].presentation.api.app import create_app
+[%- if complete %]
+from [= module_name =].presentation.api.metrics import PrometheusMiddleware
+[%- endif %]
+
+_APP_PATH = "[= module_name =].presentation.api.main:app"
+
+settings = get_settings()
+configure_logging(settings.log_level)
+
+[% if engine -%]
+container = build_container(settings)
+app = create_app(settings=settings, container=container)
+[%- else -%]
+app = create_app(settings=settings)
+[%- endif %]
+[%- if framework == 'fastapi' %]
+# FastAPI traces and measures its own requests as soon as telemetry is configured.
+configure_telemetry(settings[= engine =])
+[%- else %]
+if configure_telemetry(settings[= engine =]):
+    # One span and one set of HTTP metrics per request.
+    # /health is left out: the container health check would flood the traces.
+    app = OpenTelemetryMiddleware(app, excluded_urls="health", exclude_spans=["send", "receive"])
+[%- endif %]
+[%- if complete %]
+# Outermost, so scraping /metrics is neither traced nor counted.
+app = PrometheusMiddleware(app)
+[%- endif %]
+
+
+def main() -> None:
+    """Console-script entry point (``[= app_name =]-api``): serve the API."""
+    port = int(os.environ.get("API_PORT", "8000"))
+    reload = os.environ.get("API_RELOAD", "").lower() in {"1", "true", "yes", "on"}
+    import uvicorn
+
+    uvicorn.run(
+        _APP_PATH,
+        # Every interface of the container: what is reachable is decided when publishing its port.
+        host="0.0.0.0",  # nosec B104
+        port=port,
+        reload=reload,
+        reload_dirs=["src"] if reload else None,
+    )
+
+
+if __name__ == "__main__":
+    main()

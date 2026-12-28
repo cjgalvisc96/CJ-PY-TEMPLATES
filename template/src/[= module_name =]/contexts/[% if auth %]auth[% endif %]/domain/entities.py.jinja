@@ -1,0 +1,36 @@
+"""The user and what identifies one — pure Python."""
+
+import re
+from dataclasses import dataclass
+
+from [= module_name =].contexts.auth.domain.exceptions import InvalidEmailError
+[%- if authorization %]
+from [= module_name =].contexts.auth.domain.roles import Role
+[%- endif %]
+from [= module_name =].contexts.shared.domain.entities import EntityId
+
+
+class UserId(EntityId):
+    prefix = "user"
+
+
+@dataclass(slots=True)
+class User:
+    id: UserId
+    email: str
+    password_hash: str
+[%- if authorization %]
+    role: Role = Role.MEMBER
+[%- endif %]
+
+    @classmethod
+    def register(cls, email: str, password_hash: str) -> User:
+        return cls(id=UserId.generate(), email=normalise_email(email), password_hash=password_hash)
+
+
+def normalise_email(email: str) -> str:
+    """One spelling per address, so nobody registers twice by changing its case."""
+    email = email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 254:
+        raise InvalidEmailError(f"Invalid email address: {email!r}")
+    return email

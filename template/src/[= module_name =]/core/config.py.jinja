@@ -1,0 +1,81 @@
+"""Application settings, read from the environment (and ``.env``)."""
+
+from functools import lru_cache
+from typing import Any, Literal, Self
+from urllib.parse import quote_plus
+
+from pydantic import [= "Field, " if auth else '' =]model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
+
+    owner: Literal["local", "dev", "prod"] = "local"  # the environment
+    app_name: str = "[= app_name =]"
+    debug: bool = False
+    log_level: str = "INFO"
+    cors_allow_origins: str = "*"
+
+    db_host: str = "localhost"
+    db_port: int = [= db_port =]
+    db_name: str = "[= db_name =]"
+    db_user: str = "[= module_name =]"
+    db_password: str = "changeme"
+[%- if db == 'mongo' %]
+    db_auth_source: str = "admin"
+[%- endif %]
+[%- if db_family == 'sql' %]
+    db_echo: bool = False
+    db_pool_size: int = 10
+    db_pool_max_overflow: int = 20
+[%- endif %]
+[%- if auth %]
+
+    # Signs the access and refresh tokens; whoever knows it can be any user.
+    jwt_secret: str = Field(default="changeme-only-for-local-development", min_length=32)
+    jwt_access_minutes: int = 15
+    jwt_refresh_days: int = 7
+[%- endif %]
+
+    # Telemetry is exported over OTLP; set OBSERVABILITY_ENABLE=false to turn it off.
+    observability_enable: bool = True
+    otel_exporter_otlp_endpoint: str = "http://localhost:4317"
+
+    @model_validator(mode="after")
+    def _refuse_the_development_secrets(self) -> Self:
+        secrets = {
+            "DB_PASSWORD": self.db_password,
+[%- if auth %]
+            "JWT_SECRET": self.jwt_secret,
+[%- endif %]
+        }
+        defaults = [name for name, value in secrets.items() if value.lower().startswith("changeme")]
+        if self.owner != "local" and defaults:
+            raise ValueError(f"{', '.join(defaults)}: set a real value, not the development default")
+        return self
+
+    @property
+    def database_dsn(self) -> str:
+        credentials = f"{quote_plus(self.db_user)}:{quote_plus(self.db_password)}"
+        server = f"{credentials}@{self.db_host}:{self.db_port}"
+[%- if db == 'postgres' %]
+        return f"postgresql+asyncpg://{server}/{self.db_name}"
+[%- elif db == 'mongo' %]
+        return f"mongodb://{server}/?authSource={self.db_auth_source}"
+[%- endif %]
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_allow_origins.split(",") if origin.strip()]
+
+    def as_provider_dict(self) -> dict[str, Any]:
+        """Flat dict fed into the DI Configuration provider, derived values included."""
+        return self.model_dump() | {"database_dsn": self.database_dsn}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

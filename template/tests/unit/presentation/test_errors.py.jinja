@@ -1,7 +1,7 @@
 import pytest
 
-from {{ module_name }}.contexts.shared.domain.exceptions import ConflictError, DomainError, DomainValidationError, EntityNotFoundError
-from {{ module_name }}.presentation.api.errors import to_http_error
+from [= module_name =].contexts.shared.domain.exceptions import ConflictError, DomainError, DomainValidationError, EntityNotFoundError
+from [= module_name =].presentation.api.errors import to_http_error
 
 
 @pytest.mark.parametrize(

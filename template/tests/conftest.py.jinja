@@ -1,4 +1,4 @@
-{%- if db_family == 'sql' -%}
+[%- if db_family == 'sql' -%]
 """Shared fixtures: every test that needs persistence gets a throwaway SQLite database."""
 
 import os
@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 
 import pytest_asyncio
 
-from {{ module_name }}.contexts.shared.infrastructure.database import Base
-from {{ module_name }}.core.config import Settings
-from {{ module_name }}.core.container import ApplicationContainer, build_container
+from [= module_name =].contexts.shared.infrastructure.database import Base
+from [= module_name =].core.config import Settings
+from [= module_name =].core.container import ApplicationContainer, build_container
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -27,7 +27,7 @@ async def container(tmp_path) -> AsyncIterator[ApplicationContainer]:
         await connection.run_sync(Base.metadata.create_all)
     yield container
     await database.dispose()
-{%- elif db_family == 'mongo' -%}
+[%- elif db_family == 'mongo' -%]
 """Shared fixtures: every test that needs persistence gets a throwaway MongoDB database.
 
 These tests need a reachable MongoDB (``task test:db`` starts the local one); the
@@ -40,8 +40,8 @@ from uuid import uuid4
 
 import pytest_asyncio
 
-from {{ module_name }}.core.config import Settings
-from {{ module_name }}.core.container import ApplicationContainer, build_container
+from [= module_name =].core.config import Settings
+from [= module_name =].core.container import ApplicationContainer, build_container
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -57,4 +57,4 @@ async def container() -> AsyncIterator[ApplicationContainer]:
     yield container
     await database.drop()
     await database.dispose()
-{%- endif %}
+[%- endif %]
