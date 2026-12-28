@@ -19,3 +19,46 @@ template/observability/[% if observability_engine == 'grafana' %]grafana[% endif
 template/observability/[% if observability_engine == 'grafana' %]grafana[% endif %]/provisioning/datasources/datasources.yaml.jinja
 template/observability/[% if observability_engine == 'grafana' %]prometheus.yml[% endif %].jinja
 template/observability/[% if observability_engine == 'grafana' %]tempo.yaml[% endif %].jinja
+# Deployment: only on dev.
+template/[% if git_repo == 'github' %].github[% endif %]/workflows/[% if infra or gitops %]deploy.yml[% endif %].jinja
+template/[% if git_repo == 'github' %].github[% endif %]/workflows/cd.yml.jinja
+template/[% if gitops %]gitops[% endif %]/argocd/apps/[% if infra %]external-secrets.yaml[% endif %].jinja
+template/[% if gitops %]gitops[% endif %]/argocd/apps/dev.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/argocd/apps/prod.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/argocd/apps/project.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/argocd/kustomization.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/argocd/namespace.yaml
+template/[% if gitops %]gitops[% endif %]/base/autoscaler.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/base/service.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/local.sh.jinja
+template/[% if gitops %]gitops[% endif %]/overlays/dev/[% if infra %]secrets.yaml[% endif %].jinja
+template/[% if gitops %]gitops[% endif %]/overlays/dev/ingress.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/overlays/dev/kustomization.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/overlays/local/kustomization.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/overlays/prod/[% if infra %]secrets.yaml[% endif %].jinja
+template/[% if gitops %]gitops[% endif %]/overlays/prod/disruption.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/overlays/prod/ingress.yaml.jinja
+template/[% if gitops %]gitops[% endif %]/overlays/prod/kustomization.yaml.jinja
+template/[% if infra %]infra[% endif %]/[% if infra_engine == 'terragrunt' %]root.hcl[% endif %].jinja
+template/[% if infra %]infra[% endif %]/account/main.tf.jinja
+template/[% if infra %]infra[% endif %]/cost.py
+template/[% if infra %]infra[% endif %]/cost.toml.jinja
+template/[% if infra %]infra[% endif %]/environments/account/[% if infra_engine == 'terragrunt' %]terragrunt.hcl[% endif %]
+template/[% if infra %]infra[% endif %]/environments/account/terraform.tfvars.jinja
+template/[% if infra %]infra[% endif %]/environments/dev/[% if infra_engine == 'terragrunt' %]terragrunt.hcl[% endif %]
+template/[% if infra %]infra[% endif %]/environments/dev/terraform.tfvars.jinja
+template/[% if infra %]infra[% endif %]/environments/local/[% if infra_engine == 'terragrunt' %]terragrunt.hcl[% endif %]
+template/[% if infra %]infra[% endif %]/environments/local/terraform.tfvars.jinja
+template/[% if infra %]infra[% endif %]/environments/prod/[% if infra_engine == 'terragrunt' %]terragrunt.hcl[% endif %]
+template/[% if infra %]infra[% endif %]/environments/prod/terraform.tfvars.jinja
+template/[% if infra %]infra[% endif %]/estimate.sh.jinja
+template/[% if infra %]infra[% endif %]/local/compose.yml.jinja
+template/[% if infra %]infra[% endif %]/run.sh.jinja
+template/[% if infra %]infra[% endif %]/stack/[% if gitops %]cluster.tf[% endif %]
+template/[% if infra %]infra[% endif %]/stack/[% if not gitops and migrations != 'none' %]migrate.sh[% endif %]
+template/[% if infra %]infra[% endif %]/stack/network.tf.jinja
+template/[% if infra %]infra[% endif %]/stack/outputs.tf.jinja
+template/[% if infra %]infra[% endif %]/stack/secrets.tf.jinja
+template/[% if infra %]infra[% endif %]/stack/variables.tf.jinja
+template/[% if infra %]infra[% endif %]/stack/versions.tf
+template/[% if infra or gitops %]mise.toml[% endif %].jinja
